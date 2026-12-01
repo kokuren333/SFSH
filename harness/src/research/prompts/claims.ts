@@ -54,12 +54,18 @@ export interface ClaimsPromptOptions {
   focus?: string[];
   /** AMENDMENT 16: scope instruction from the job range (null = whole work). Out-of-range facts are not extracted. */
   scope?: string | null;
+  /** D-1: which work (medium / creators / first release) — workIdentityText(work, "extract"). */
+  identity?: string | null;
 }
 
 export function buildClaimsPrompt(workTitle: string, sources: ClaimSourceInput[], o: ClaimsPromptOptions = {}): string {
   const lines: string[] = [];
   lines.push(`あなたは物語作品『${workTitle}』の調査担当です。下の出典本文から、作品についての主張（claim）を取り出してください。`);
   lines.push("");
+  if (o.identity) {
+    lines.push(o.identity);
+    lines.push("");
+  }
   if (o.scope) {
     lines.push("## 対象範囲（厳守）");
     lines.push(o.scope);

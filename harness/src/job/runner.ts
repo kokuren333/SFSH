@@ -10,6 +10,7 @@ import { validateNkgFile } from "../nkg/validate.ts";
 import { reviewClaims } from "../research/claimReview.ts";
 import { extractClaims } from "../research/claims.ts";
 import { allowance, FRAMES, type FramePlan } from "../research/frames.ts";
+import { pauseWallClock, resumeWallClock } from "../research/wallClock.ts";
 import { runPlotSearch } from "../research/plotSearch.ts";
 import { coverageFollowUp, gapFill, refact } from "../research/targeted.ts";
 import { identify } from "../research/identify/index.ts";
@@ -319,9 +320,16 @@ function defaultStage(name: Exclude<StageName, "identify">, st: JobState, overri
           allowance: allowance(ctx.budget, (ctx.frames ?? FRAMES).analysis.cap, (ctx.frames ?? FRAMES).analysis.reserve),
         });
     case "claims_r1":
-      return (ctx) => extractClaims(ctx, { workTitle: workBrief(ctx.workDir).title });
+      // D-1: medium / creators / first release go with the title, so text about a same-title other work is not taken
+      return (ctx) => {
+        const work = workBrief(ctx.workDir);
+        return extractClaims(ctx, { workTitle: work.title, work });
+      };
     case "review_r1":
-      return (ctx) => reviewClaims(ctx, { maxRounds: 2, workTitle: workBrief(ctx.workDir).title });
+      return (ctx) => {
+        const work = workBrief(ctx.workDir);
+        return reviewClaims(ctx, { maxRounds: 2, workTitle: work.title, work });
+      };
     case "followup":
       return (ctx) => coverageFollowUp(ctx, { work: workBrief(ctx.workDir, ctx.range) });
     case "gapfill":
@@ -472,6 +480,12 @@ export async function runJob(st: JobState, deps: RunnerDeps): Promise<JobState> 
   };
   st.pid = process.pid;
   st.error = null;
+  // D-2: a job that runs again after a clarification no longer waits (the queue worker resumes the clock when it
+  // applies the answer; this covers any other caller)
+  if (st.state !== "clarifying") {
+    const waited = resumeWallClock(st.budget, now());
+    if (waited > 0) log(`wall clock: clarification wait ${Math.round(waited / 1000)}s excluded`);
+  }
   writeState(deps.jobsDir, st, now());
   log(`run start pid=${process.pid} state=${st.state}`);
 
@@ -563,6 +577,8 @@ async function runIdentify(st: JobState, deps: RunnerDeps, log: (m: string) => v
   if (r.status === "clarifying") {
     st.state = "clarifying";
     st.clarify = { reason: r.reason, candidates: r.candidates ?? [] };
+    // D-2: the wall clock stops while the requester is asked (resumed when the answer is applied)
+    pauseWallClock(st.budget, now());
     log(`identify → clarifying (${r.reason})`);
   } else {
     st.work_id = r.resolved!.work_id;

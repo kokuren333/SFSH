@@ -4,9 +4,9 @@
  *     still leaves one commit; the Pages stand-in serves every manifest file with the right sha256.
  *  2. forbidden things planted in dist (secret-like string, Restricted work, disallowed extension, external reference,
  *     Restricted entry in catalog.json) stop the push — the bare and publish/ stay exactly as they were.
- *  3. takedown of a dummy work completes within 15 minutes (measured), the page is 404 on the stand-in, no title or
- *     alias remains in search data / index / genre lists / sitemaps, and after the bare's gc no object anywhere in
- *     its store holds the work (gone from history). purge additionally removes gen/ releases/ check/.
+ *  3. takedown of a dummy work: the page is 404 on the stand-in, no title or alias remains in search data / index /
+ *     genre lists / sitemaps, and the snapshot bare (one commit) holds no object of the work. purge additionally
+ *     deletes gen/ releases/ check/ locally. (TAKEDOWN-MIN 2026-12-01: no time target and no erase-from-history guarantee.)
  * Temp dirs only.
  */
 import test, { after } from "node:test";
@@ -129,7 +129,7 @@ test("forbidden things planted in dist stop the push (bare and publish/ unchange
   assert.match(fs.readFileSync(env.ledgerPath, "utf8"), /status=blocked/);
 });
 
-test("takedown of a dummy work: ≤ 15 min, 404 on the stand-in, no title/alias in search/index/genres/sitemaps, gone from history", async () => {
+test("takedown of a dummy work: 404 on the stand-in, no title/alias in search/index/genres/sitemaps, none in the snapshot bare", async () => {
   const env = makeKit();
   const first = await publishSite(env, { trigger: "cli" });
   assert.equal(first.status, "pushed", first.error ?? "");
@@ -159,7 +159,6 @@ test("takedown of a dummy work: ≤ 15 min, 404 on the stand-in, no title/alias 
   });
   const elapsed = Date.now() - t0;
   console.log(`# takedown elapsed_ms=${elapsed} (local build ${Math.round(r.build.elapsed_ms)} ms); push: ${r.push}; 404: ${r.url_404_check}`);
-  assert.ok(elapsed < 15 * 60_000, "within 15 minutes");
   assert.equal(r.publish_mode, "Restricted");
   assert.ok(r.publish?.ok, r.push);
   assert.match(r.push, /^pushed test /);
@@ -179,7 +178,7 @@ test("takedown of a dummy work: ≤ 15 min, 404 on the stand-in, no title/alias 
   assert.ok(![...tree.keys()].some((p) => p.startsWith(`works/${PUB_A}/`)));
   assert.ok([...tree.keys()].some((p) => p.startsWith(`works/${PUB_B}/`)), "other works stay published");
 
-  // History: one commit; after gc nothing in the object store mentions the work.
+  // Snapshot publish: one commit; after gc nothing in the bare's object store mentions the work.
   assert.equal(bareCommitCount(env.barePath), 1);
   git(["--git-dir", env.barePath, "reflog", "expire", "--expire=now", "--all"]);
   git(["--git-dir", env.barePath, "gc", "--prune=now", "--quiet"]);
@@ -201,7 +200,7 @@ test("takedown of a dummy work: ≤ 15 min, 404 on the stand-in, no title/alias 
   assert.match(ledger, /- OPS .* \| takedown \| work=novel-akari-2020 \| .*push pushed test/);
 });
 
-test("purge: takedown + push, gen/ releases/ check/ removed, research/ nkg/ work.json kept", async () => {
+test("purge: takedown + push, gen/ releases/ check/ deleted locally, research/ nkg/ work.json kept", async () => {
   const env = makeKit();
   const first = await publishSite(env, { trigger: "cli" });
   assert.equal(first.status, "pushed", first.error ?? "");
@@ -211,7 +210,7 @@ test("purge: takedown + push, gen/ releases/ check/ removed, research/ nkg/ work
   fs.writeFileSync(path.join(dir, "nkg", "nkg.json"), "{}\n");
   fs.writeFileSync(path.join(dir, "check", "report.json"), "{}\n");
   assert.ok(fs.existsSync(path.join(dir, "releases", `${first.release_id}.json`)));
-  const r = await purgeWork({ worksDir: env.worksDir, workId: PUB_B, reason: "完全消去（試験）", jobsDir: env.jobsDir, ledgerPath: env.ledgerPath, buildOut: env.distDir, baseUrl: TEST_BASE, build: env.buildFn, publish: makeTakedownHook(env) });
+  const r = await purgeWork({ worksDir: env.worksDir, workId: PUB_B, reason: "生成物のローカル削除（試験）", jobsDir: env.jobsDir, ledgerPath: env.ledgerPath, buildOut: env.distDir, baseUrl: TEST_BASE, build: env.buildFn, publish: makeTakedownHook(env) });
   assert.ok(r.publish?.ok, r.push);
   assert.deepEqual(r.deleted.sort(), ["check/", "gen/", "releases/"]);
   for (const k of ["research/", "nkg/", "work.json"]) assert.ok(r.kept.includes(k), k);

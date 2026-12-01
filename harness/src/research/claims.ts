@@ -3,7 +3,7 @@ import type { StageContext, StageResult } from "../job/context.ts";
 import { stageWidth } from "../util/parallel.ts";
 import { claimIdFor, isClaimAspect, nextClaimNumber, type Claim, type ClaimDropReason, type Epistemic, type PhaseHint, type Spoiler } from "./claimTypes.ts";
 import { buildClaimsPrompt, buildRephrasePrompt, CLAIM_TEXT_TARGET, CLAIMS_SCHEMA, EVIDENCE_QUOTE_MAX, MAX_CLAIMS_PER_PLOT_SOURCE, MAX_CLAIMS_PER_SOURCE, REPHRASE_SCHEMA, type ClaimSourceInput } from "./prompts/claims.ts";
-import { scopeText } from "./prompts/common.ts";
+import { scopeText, workIdentityText, type WorkBrief } from "./prompts/common.ts";
 import { RESEARCH_FILES, readClaims, readRawText, readSources, writeClaims, writeSources } from "./researchIo.ts";
 import { sourceIdsForAspect } from "./frames.ts";
 import { pool } from "../util/pool.ts";
@@ -37,8 +37,10 @@ export interface ExtractClaimsOptions {
   sourceIds?: string[];
   /** Ask Luna once to reword claims that fail the 30-char rule before dropping them (default true). */
   rephrase?: boolean;
-  /** Work title for the prompt (defaults to ctx.workId). */
+  /** Work title for the prompt (defaults to work.title, then ctx.workId). */
   workTitle?: string;
+  /** D-1: the work's identity (medium / creators / first release) for the prompt (defaults to work.json). */
+  work?: WorkIdentity;
   /** AMENDMENT 12: plot-frame source ids (default: cards whose selected candidate carries the "plot" aspect). */
   plotSourceIds?: Set<string>;
   /** AMENDMENT 12: coverage shortfalls this extraction should look for first (targeted follow-up rounds). */
@@ -89,11 +91,29 @@ export function batchByChars<T extends { text: string }>(items: T[], maxChars: n
   return batches;
 }
 
+/** D-1: what identifies the work to the claim / review prompts besides its title. */
+export type WorkIdentity = Pick<WorkBrief, "title" | "medium" | "creators" | "first_release">;
+
+/** D-1: the given identity, else the one in work.json (null when the work dir has no work.json, e.g. bare fixtures). */
+export function workIdentityFor(workDir: string, given?: WorkIdentity | null): WorkIdentity | null {
+  if (given) return given;
+  const w = readJson<{ title?: string; medium?: string; creators?: unknown[]; first_release_year?: number | null } | null>(workDir, "work.json", null);
+  if (!w?.title || !w.medium) return null;
+  return {
+    title: w.title,
+    medium: w.medium,
+    creators: (w.creators ?? []).map((c) => (typeof c === "string" ? c : String((c as { name?: string })?.name ?? ""))).filter(Boolean),
+    first_release: w.first_release_year != null ? String(w.first_release_year) : null,
+  };
+}
+
 export async function extractClaims(ctx: StageContext, opts: ExtractClaimsOptions = {}): Promise<StageResult> {
   const warnings: string[] = [];
   const cards = readSources(ctx.workDir);
   const existing = readClaims(ctx.workDir);
-  const workTitle = opts.workTitle ?? ctx.workId;
+  const work = workIdentityFor(ctx.workDir, opts.work);
+  const workTitle = opts.workTitle ?? work?.title ?? ctx.workId;
+  const identity = work ? workIdentityText({ ...work, title: workTitle }, "extract") : null;
 
   let targets: SourceCard[];
   if (opts.sourceIds) {
@@ -147,7 +167,7 @@ export async function extractClaims(ctx: StageContext, opts: ExtractClaimsOption
     try {
       const res = await ctx.luna.call({
         task: batch.plot ? "s1.claims.plot" : "s1.claims",
-        prompt: buildClaimsPrompt(workTitle, batch.items, { plot: batch.plot, focus: opts.focus, scope: [scopeText(ctx.range), readJson<{kind?:string}>(ctx.workDir,"work.json",{}).kind === "nonfiction" ? "非物語BKG。著者の主張は帰属を明示。事実の実証と混同しない。B01〜B10の観点で抽出し、plot/登場人物/結末を作らない。spoilerはnone。" : null].filter(Boolean).join("\n") || null }),
+        prompt: buildClaimsPrompt(workTitle, batch.items, { plot: batch.plot, focus: opts.focus, identity, scope: [scopeText(ctx.range), readJson<{kind?:string}>(ctx.workDir,"work.json",{}).kind === "nonfiction" ? "非物語BKG。著者の主張は帰属を明示。事実の実証と混同しない。B01〜B10の観点で抽出し、plot/登場人物/結末を作らない。spoilerはnone。" : null].filter(Boolean).join("\n") || null }),
         schema: CLAIMS_SCHEMA,
         tools: "none",
         jobId: ctx.jobId,

@@ -8,7 +8,7 @@ import { loadFigures } from './figure-adapter.ts';
 import { compareReading } from './search-core.ts';
 import { commonPages, creatorId, entrances, hasSubpage, indexBody, layout, rows, searchBody, subpages, subpageBody, topBody, workBody } from './templates.ts';
 import type { Subpage } from './templates.ts';
-import { aboutBody, policyBody, spoilersBody, takedownBody } from './pages.ts';
+import { aboutBody, policyBody, spoilersBody } from './pages.ts';
 
 export async function buildSite(out: string, baseUrl?: string): Promise<number> {
   const { index, works, site } = loadInput();
@@ -29,7 +29,7 @@ export async function buildSite(out: string, baseUrl?: string): Promise<number> 
   page('genres/index.html', 'ジャンル', entrances(index, 'genres', '../'));
   page('search/index.html', '作品検索', searchBody(index), 'search');
   // Common pages (WP-5.4): the same list feeds the footer links in every page.
-  const common = { about: aboutBody(site, tokens), policy: policyBody(site), takedown: takedownBody(site), spoilers: spoilersBody() };
+  const common = { about: aboutBody(site, tokens), policy: policyBody(site), spoilers: spoilersBody() };
   for (const c of commonPages) page(`${c.dir}/index.html`, c.title, common[c.dir]);
   // GitHub Pages serves 404.html for a missing path at ANY depth: with a base URL its links are root-absolute
   // (the base URL's path, e.g. /REPOSITORY/), otherwise relative (local preview).

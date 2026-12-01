@@ -17,7 +17,7 @@ test('T13 screenshots: A, B, C, index, search results, common pages at 360/768/1
   for (const x of SHOT_WIDTHS) {
     shots.push({ file: `site/index_${x}.png`, path: '/works/', width: x });
     shots.push({ file: `site/search_${x}.png`, path: '/search/?q=' + encodeURIComponent(q), width: x });
-    for (const c of ['about', 'policy', 'takedown', 'spoilers']) shots.push({ file: `site/${c}_${x}.png`, path: `/${c}/`, width: x });
+    for (const c of ['about', 'policy', 'spoilers']) shots.push({ file: `site/${c}_${x}.png`, path: `/${c}/`, width: x });
   }
   for (const s of shots) {
     await page.setViewportSize({ width: s.width, height: 800 });

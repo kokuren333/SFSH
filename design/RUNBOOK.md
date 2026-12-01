@@ -77,15 +77,15 @@
 | 反映する | `harness-publish --message "変更の要約"` | `PUSHED`、commit と remote が同じ値、台帳に `- HARNESS-PUBLISH … status=pushed` |
 | 走査で止まった | 表示された種類・ファイル・行を見る | 本物の漏えいなら正本を直してコミットし直す。テストの作り物・検出器の正規表現なら `harness/config/harness-export.json` の `allow_hits` に理由つきで足す。走査を外して push しない |
 
-## 3. 取り下げ（takedown）
+## 3. 非公開化（takedown）
 
-**申し立てを受けたら、是非を検討する前にまず取り下げる**（5.4）。確認の往復を挟まない。目標は指示から15分以内（実測: M5 の試験用 bare で 10.2 秒、開設後の本番での訓練で 52.3 秒。CP-049）。
+既に公開している作品を非公開にするときの通常の手順（5.4）。
 
 ```
-node harness/src/cli.ts takedown <work_id> --reason "申し立て（Issue #番号）"
+node harness/src/cli.ts takedown <work_id> --reason "理由"
 ```
 
-Discord からはオーナーの `/sfsh takedown`（開設後・bot の本番接続後）。
+Discord からはオーナーの `/sfsh takedown`。
 
 自動で行われること（1コマンド）:
 1. 作品を Restricted にする（進行中のジョブは held）。
@@ -97,38 +97,11 @@ Discord からはオーナーの `/sfsh takedown`（開設後・bot の本番接
 出力の確認:
 - `push: pushed production <コミット>` … 公開リポジトリが作品を含まないスナップショットに置き換わった。
 - `URL 404 check: ok: <URL> → 404, catalog clean (public URL)` … 公開 URL で消えたことを確認済み。
-- rc=0。rc=3 のときは失敗の理由が表示される（7. 障害時）。
+- rc=0。rc=3 のときは失敗の理由が表示される（4. 障害時）。
 
-取り下げの後にすること:
-- 依頼の Issue に、取り下げたこと（日時）を返信する。個人情報は書かない。
-- 検索エンジンのキャッシュと GitHub 側の写しが残っていれば、4・5 の手続きをする。
-- 是非を検討し、問題が無ければ `release` で戻す。完全に消すなら `purge`。
+戻すときは `release` → `publish`。生成物をローカルからも消したいときは `purge`（takedown に加えて `gen/`・`releases/`・`check/` をローカルで削除する。git の履歴や外部の写しは扱わない）。
 
-## 4. 完全消去（purge）
-
-```
-node harness/src/cli.ts purge <work_id> --reason "完全消去の要請"
-```
-
-takedown と同じ流れに加えて、ローカルの `gen/`・`releases/`・`check/`（生成文とその写し）を削除する。`research/`・`nkg/`・`work.json`・台帳の記録は証跡として残る。
-
-## 5. 検索エンジンのキャッシュ削除申請（SFSH の外の手続き）
-
-取り下げたページが検索結果やキャッシュに残っている場合（5.4）。ページはすでに 404 なので、「サイトから削除済みのページ」として申請できる。
-
-- **Google**: 「古いコンテンツの削除」ツール（Search Console の一般公開向けツール。サイトの所有権の確認は不要）に、404 になった URL を入力して申請する。サイトの所有権を Search Console で確認済みなら、Search Console の「削除」から一時的な非表示も申請できる。
-- **Bing**: Bing Webmaster Tools の「コンテンツ削除ツール」（Content Removal Tool）で、404 の URL を申請する。
-- ツールの場所や名称は変わることがある。見つからなければ名称で検索する。申請した URL と日時を台帳に記録する。
-
-## 6. GitHub 側に残る写しの消去（SFSH の外の手続き）
-
-スナップショットの強制 push で、公開リポジトリのブランチの履歴からは消える。ただし次は GitHub 側やほかの場所に残りうる。
-
-- **旧コミットの表示**: 置き換え前のコミットは到達不能になるが、コミット ID を直接指定した URL ではしばらく表示されうる（GitHub が不要なオブジェクトを片付けるまで）。急ぐ場合は GitHub Support に、リポジトリ名と旧コミットの ID を添えて、キャッシュされた表示と到達不能なオブジェクトの削除を依頼する。旧コミットの ID は `logs/publish/<release_id>.json` の `commit` で分かる（台帳の `- PUBLISH` 行にも先頭12桁）。
-- **フォークや他人のクローン**: 公開中に作られたフォークやクローンには残る。SFSH からは消せない。フォークの削除は GitHub の所定の手続き（権利者からの申し立てなら DMCA 等）による。
-- **Pages の配信キャッシュ**: 通常は数分で新しい内容に置き換わる。takedown の 404 確認が時間切れになったら、時間を置いて `publish verify-url` と作品 URL を確かめる。
-
-## 7. 障害時
+## 4. 障害時
 
 | 症状 | 原因と対処 |
 |---|---|
@@ -143,9 +116,9 @@ takedown と同じ流れに加えて、ローカルの `gen/`・`releases/`・`c
 | 自動公開に失敗した（ジョブは `built` のまま、通知に「公開に失敗」） | 原因を直して `publish`。ジョブを再実行する必要はない。 |
 | ロックが残っている（`publish lock busy` / `build lock busy`） | 持ち主のプロセスが死んでいれば次の実行で自動的に引き継ぐ。生きているプロセスが無いのに残る場合だけ `site/.publish.lock`・`site/.input.lock` を消す。 |
 | `publish/` が壊れた | `publish/` を消して作り直す（履歴を持たない方式なので失うものは無い）。ゲート閉: `publish init`。ゲート開: `git init -b main publish` → `git -C publish remote add origin <remote_url>` → `publish status` で取り違え検査 ok を確認 → `publish`。 |
-| 秘密情報が公開されてしまった | まず秘密情報を無効化（トークンの再発行など）する。次に原因を消して `publish`（スナップショットで履歴からも消える）。6 の GitHub Support への依頼も行う。push 前検証 (c) が止めなかった形式なら、検査の規則に追加する。 |
+| 秘密情報が公開されてしまった | まず秘密情報を無効化（トークンの再発行など）する。次に原因を消して `publish`。push 前検証 (c) が止めなかった形式なら、検査の規則に追加する。 |
 
-## 8. 本番に触れない試験（試験用 bare・worktree）
+## 5. 本番に触れない試験（試験用 bare・worktree）
 
 開設後は本体の `publish` が本番に push する。公開と取り下げの流れを本番に触れずに確かめるときは、git worktree を作り、その worktree の `harness/config/publish.json` を `production_enabled: false`（`mode: manual`）にしてから、worktree の中で次を実行する（worktree には `publish/` も `publish-test/` も無いので、`publish init` で worktree 内に作られる）。M6 の再現性の実測（CP-052）も、この形の worktree でキューの worker を走らせた。
 

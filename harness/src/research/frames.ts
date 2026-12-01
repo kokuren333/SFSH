@@ -2,6 +2,8 @@ import { urlMatchKey } from "./candidates.ts";
 import { readCandidates, readFetchLog, readSources } from "./researchIo.ts";
 import type { BudgetState } from "./types.ts";
 
+export { wallLeftMs } from "./wallClock.ts";
+
 /**
  * AMENDMENT 12: research "frames" (the plot frame vs the analysis frame) and per-stage allowances inside the job
  * budget (§1.3: search 40 / fetch 60 stay the hard caps; a frame only decides how much of them a stage may use and
@@ -51,11 +53,6 @@ export function allowance(budget: BudgetState, cap: Allowance, reserve: Allowanc
     searches: Math.max(0, Math.min(cap.searches, budget.limits.searches - budget.searchesUsed - reserve.searches)),
     fetches: Math.max(0, Math.min(cap.fetches, budget.limits.fetches - budget.fetchesUsed - reserve.fetches)),
   };
-}
-
-/** Milliseconds left on the research wall clock (§1.3: 30 minutes from the job start; fetches stop after it). */
-export function wallLeftMs(budget: BudgetState, now: Date): number {
-  return budget.limits.wallMs - (now.getTime() - Date.parse(budget.startedAt));
 }
 
 /**

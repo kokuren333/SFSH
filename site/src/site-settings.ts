@@ -4,8 +4,8 @@
  *
  *   site_name: null           → the site shows FALLBACK_SITE_NAME ("SFSH", the official name since AMENDMENT 10).
  *   site_name: "<name>"       → replaces the name everywhere (header, <title> suffix, page text).
- *   contact.kind: "issues"    → the public repository's Issues are the takedown window (U-10 default).
- *   contact.url: null         → the window page says the Issues link is posted when the site opens (no dead link).
+ *   contact.kind: "issues"    → the public repository's Issues are the contact point (U-10 default; one line on the about page).
+ *   contact.url: null         → the about page names the Issues without a link (no dead link).
  *   contact.url: "https://…"  → rendered as a normal link.
  */
 export interface SiteSettings {

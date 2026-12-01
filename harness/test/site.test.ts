@@ -92,8 +92,8 @@ test('output has no external resources, images, iframe, CSS imports or CSS URLs;
     if (path.endsWith('/sources/index.html')) {
       text = text.replace(/<a href="https?:\/\/[^"<>]*" rel="nofollow noopener">https?:\/\/[^<>]*<\/a>/g, '');
     }
-    // After the opening (CP-048, U-10) the takedown page links the configured contact window (harness/config/site.json).
-    if (path === 'takedown/index.html' && contactUrl) text = text.split(`<a href="${contactUrl}" rel="noopener">${contactUrl}</a>`).join('');
+    // After the opening (CP-048, U-10) the about page links the configured contact window (harness/config/site.json).
+    if (path === 'about/index.html' && contactUrl) text = text.split(`<a href="${contactUrl}" rel="noopener">${contactUrl}</a>`).join('');
     // Inline figure namespace declarations are allowed, never a resource request.
     text = text.replace(/xmlns="http:\/\/www\.w3\.org\/2000\/svg"/g, '');
     assert.doesNotMatch(text, /https?:\/\/|(?:["'(=\s])\/\/[a-z0-9]/i, path);

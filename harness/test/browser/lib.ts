@@ -25,7 +25,7 @@ export function manifest(): Manifest {
 
 /** Page kinds (REQUIREMENTS 6.2/6.5 + CP-026 people/events + WP-5.4 common pages). */
 export const KINDS = ['top', 'index', 'search', 'genres', 'genre', 'media', 'creator', 'work', 'relations', 'reverse-plot', 'matrix',
-  'themes', 'context', 'interpretations', 'quiz', 'sources', 'people', 'events', 'about', 'policy', 'takedown', 'spoilers', 'sitemap', '404'] as const;
+  'themes', 'context', 'interpretations', 'quiz', 'sources', 'people', 'events', 'about', 'policy', 'spoilers', 'sitemap', '404'] as const;
 
 export const WIDTHS = [360, 390, 600, 768, 1024, 1280, 1920] as const;
 export interface VP { name: string; width: number; height: number }

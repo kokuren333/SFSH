@@ -108,6 +108,10 @@ export interface BudgetState {
   searchesUsed: number;
   fetchesUsed: number;
   startedAt: string;
+  /** D-2: clarification waits already excluded from the wall clock (ms; absent = 0). See research/wallClock.ts. */
+  pausedMs?: number;
+  /** D-2: start of a clarification wait not answered yet (absent = not waiting). */
+  pausedAt?: string;
 }
 
 /** Information gap recorded at research level (research/gaps.json). Never stops the job (§1.3-5, P-1). */

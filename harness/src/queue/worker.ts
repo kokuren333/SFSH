@@ -47,6 +47,7 @@ import {
 import type { ModelPort } from "../model/types.ts";
 import { finalizeStagedCandidate, normalizeQuery, resolvePickedWork, type IdentifyResult } from "../research/identify/index.ts";
 import type { Fetcher } from "../research/types.ts";
+import { pauseWallClock, resumeWallClock } from "../research/wallClock.ts";
 import { isWorkRestricted } from "../works/ops.ts";
 import { applyMerge, findMergeTarget, idempotencyKey } from "./idempotency.ts";
 import { acquireWorkerLock, appendWorkerLog } from "./lock.ts";
@@ -263,6 +264,11 @@ export async function runWorker(env: QueueEnv, depsIn: WorkerDeps, opts: WorkerO
     const p = pendingPick(job)!;
     const log = (m: string) => jlog(job.job_id, m);
     try {
+      // D-2: the clarification wait (clarifying → this answer) is not research time. A state file written before D-2
+      // has no pausedAt: the queue's clarify.asked_at marks the start of the wait instead.
+      if (!st.budget.pausedAt && st.state === "clarifying" && job.clarify?.asked_at) st.budget.pausedAt = job.clarify.asked_at;
+      const waited = resumeWallClock(st.budget, now());
+      if (waited > 0) log(`wall clock: clarification wait ${Math.round(waited / 1000)}s excluded (total ${Math.round((st.budget.pausedMs ?? 0) / 1000)}s)`);
       const r = p.candidate.work_id
         ? resolvePickedWork({ jobId: job.job_id, workQuery: effectiveQuery(job), mediumHint: effectiveMedium(job) }, p.candidate.work_id, { worksDir: env.worksDir, now, log })
         : finalizeStagedCandidate({ jobId: job.job_id, pick: p.pick }, { worksDir: env.worksDir, now, log });
@@ -282,6 +288,7 @@ export async function runWorker(env: QueueEnv, depsIn: WorkerDeps, opts: WorkerO
       } else {
         st.state = "clarifying";
         st.clarify = { reason: r.reason, candidates: r.candidates ?? [] };
+        pauseWallClock(st.budget, now());
       }
       writeState(env.jobsDir, st, now());
       return r;
@@ -314,6 +321,9 @@ export async function runWorker(env: QueueEnv, depsIn: WorkerDeps, opts: WorkerO
         Object.assign(st.stages.identify, { status: "pending", attempts: 0, error: null });
         st.clarify = null;
         st.state = "received";
+        // D-2: the clarification wait is not research time (identification itself counts again from here)
+        const waited = resumeWallClock(st.budget, now());
+        if (waited > 0) jlog(jobId, `wall clock: clarification wait ${Math.round(waited / 1000)}s excluded (total ${Math.round((st.budget.pausedMs ?? 0) / 1000)}s)`);
       }
       st.request.work_query = effectiveQuery(job);
       st.request.medium_hint = effectiveMedium(job);

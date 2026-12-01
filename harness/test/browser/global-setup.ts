@@ -30,7 +30,7 @@ export function classify(rel: string): { path: string; kind: string; work: strin
   if (rel === '404.html') return { path: url, kind: '404', work: null };
   if (parts.length === 2 && parts[1] === 'index.html') {
     const k = parts[0]!;
-    const map: Record<string, string> = { works: 'index', search: 'search', genres: 'genres', about: 'about', policy: 'policy', takedown: 'takedown', spoilers: 'spoilers', sitemap: 'sitemap' };
+    const map: Record<string, string> = { works: 'index', search: 'search', genres: 'genres', about: 'about', policy: 'policy', spoilers: 'spoilers', sitemap: 'sitemap' };
     return { path: url, kind: map[k] ?? 'other', work: null };
   }
   if (parts.length === 3 && parts[2] === 'index.html') {

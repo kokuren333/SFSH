@@ -12,11 +12,13 @@ import { DEFAULT_SITE_SETTINGS, FALLBACK_SITE_NAME, validateSiteSettings } from 
 import type { SiteSettings } from '../../site/src/site-settings.ts';
 
 const worksDir = resolve(repoRoot, 'site/fixtures/works');
-const COMMON = ['about', 'policy', 'takedown', 'spoilers'];
+const COMMON = ['about', 'policy', 'spoilers'];
+// TAKEDOWN-MIN (2026-12-01): the dedicated takedown page is gone; the about page keeps one contact line.
+const CONTACT_LINE = 'お問い合わせ・取り下げ依頼は公開リポジトリの Issues へ';
+const PUBLIC_INFO = 'このサイトは、公開情報から分かることだけを集めて作っています。原作そのもの（全文・映像・音声）は取得せず、公開されている書誌情報・あらすじ・解説・批評などの資料から分かる範囲で、独自の言葉で整理しています。';
 const ISSUES = 'https://github.com/example/example/issues';
 const custom: SiteSettings = { site_name: 'テスト名', contact: { kind: 'issues', url: ISSUES } };
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/;
-const OPENING = 'Issues へのリンクは、サイトの開設時にこのページに掲示します。';
 // After the opening (CP-048, U-10): the committed contact window is the Issues of the public site repository.
 const OPENED_ISSUES = 'https://github.com/kokuren333/sfsh-site/issues';
 let tmp: string, defOut: string, customOut: string, preOut: string, defFiles: string[], customFiles: string[], preFiles: string[], customA2 = -1;
@@ -42,7 +44,7 @@ test('committed harness/config/site.json is the post-opening setting (CP-048): n
   assert.deepEqual(DEFAULT_SITE_SETTINGS, { site_name: null, contact: { kind: 'issues', url: null } }, 'code default = pre-opening (no link)');
 });
 
-test('the four common pages exist, are static (no script), listed in the HTML sitemap, and sitemap.xml goes through the same list', async () => {
+test('the three common pages exist, are static (no script), listed in the HTML sitemap, and sitemap.xml goes through the same list', async () => {
   for (const out of [defOut, customOut]) {
     const files = out === defOut ? defFiles : customFiles;
     const map = await read(out, 'sitemap/index.html');
@@ -59,36 +61,48 @@ test('the four common pages exist, are static (no script), listed in the HTML si
   for (const label of ['確定設定', '一般的解釈', '考察', '独自分析', '情報不足', '出典']) assert.ok(about.includes(label), label);
   assert.doesNotMatch(about, /開設時に案内します/);
   const policy = await read(defOut, 'policy/index.html');
-  for (const phrase of ['非公式', '引用もしません', '自作', '広告は載せません', 'アクセス解析', '検索エンジンへの登録は許可', 'まず該当するページを取り下げます']) assert.ok(policy.includes(phrase), phrase);
+  for (const phrase of ['非公式', '引用もしません', '自作', 'アクセス解析']) assert.ok(policy.includes(phrase), phrase);
+  // TAKEDOWN-MIN: the public-information note opens about and policy; no take-down-first policy, no 15-minute target.
+  for (const [name, page] of [['about', about], ['policy', policy]] as const) {
+    assert.ok(/<h1>[^<]*<\/h1><p>([^<]*)<\/p>/.exec(page)?.[1] === PUBLIC_INFO, `${name} opens with the public-information note`);
+  }
+  assert.ok(about.includes(CONTACT_LINE), 'about keeps the contact line');
   const spoilers = await read(defOut, 'spoilers/index.html');
   for (const phrase of ['ネタバレなし', '中盤のネタバレ', '結末のネタバレ', '結末に触れる内容（クリックで表示）', '対象範囲']) assert.ok(spoilers.includes(phrase), phrase);
-  const takedown = await read(defOut, 'takedown/index.html');
-  for (const phrase of ['対象の作品名', '対象のページの URL', '取り下げを求める理由', '個人情報', '15分以内', '検索エンジンのキャッシュ']) assert.ok(takedown.includes(phrase), phrase);
+  assert.ok(!spoilers.includes('公開を遅らせる期間'));
+  for (const out of [defOut, customOut]) {
+    const files = out === defOut ? defFiles : customFiles;
+    assert.ok(!files.some(f => f.startsWith('takedown/')), 'no takedown page');
+    for (const path of files.filter(p => p.endsWith('.html'))) {
+      const page = await read(out, path);
+      assert.ok(!page.includes('takedown/'), `${path} links no takedown page`);
+      for (const banned of ['15分', 'まず該当するページを取り下げます', '履歴にも残りません']) assert.ok(!page.includes(banned), `${banned} in ${path}`);
+    }
+  }
 });
 
-test('committed settings: official name SFSH (AMENDMENT 10) in header and titles, no 仮称; takedown links the sfsh-site Issues; no other GitHub link', async () => {
+test('committed settings: official name SFSH (AMENDMENT 10) in header and titles, no 仮称; about links the sfsh-site Issues; no other GitHub link', async () => {
   for (const path of defFiles.filter(p => p.endsWith('.html'))) {
     const page = await read(defOut, path);
     assert.ok(page.includes(`<a class="site-name" href="`) && page.includes(`">${FALLBACK_SITE_NAME}</a>`), path);
     assert.match(page, new RegExp(`<title>[^<]* \\| ${FALLBACK_SITE_NAME}</title>`), path);
     assert.ok(!page.includes('仮称'), `仮称 left in ${path}`);
     const gh = page.match(/<a href="https:\/\/github\.com[^"]*"/g) ?? [];
-    assert.deepEqual(gh, path === 'takedown/index.html' ? [`<a href="${OPENED_ISSUES}"`] : [], path);
+    assert.deepEqual(gh, path === 'about/index.html' ? [`<a href="${OPENED_ISSUES}"`] : [], path);
   }
-  const takedown = await read(defOut, 'takedown/index.html');
-  assert.ok(takedown.includes(`<a href="${OPENED_ISSUES}" rel="noopener">${OPENED_ISSUES}</a>`));
-  assert.ok(!takedown.includes(OPENING));
+  const about = await read(defOut, 'about/index.html');
+  assert.ok(about.includes(`<a href="${OPENED_ISSUES}" rel="noopener">${OPENED_ISSUES}</a>`));
 });
 
-test('pre-opening defaults (injected DEFAULT_SITE_SETTINGS): takedown says the link is posted at opening; no dead or GitHub link', async () => {
+test('pre-opening defaults (injected DEFAULT_SITE_SETTINGS): about names the Issues without a link; no dead or GitHub link', async () => {
   for (const path of preFiles.filter(p => p.endsWith('.html'))) assert.ok(!(await read(preOut, path)).includes('<a href="https://github.com'), path);
-  const takedown = await read(preOut, 'takedown/index.html');
-  assert.ok(takedown.includes(OPENING));
-  assert.doesNotMatch(takedown.replace(/<footer[\s\S]*$/, ''), /<a href="https?:/);
+  const about = await read(preOut, 'about/index.html');
+  assert.ok(about.includes(`${CONTACT_LINE}。`));
+  assert.doesNotMatch(about.replace(/<footer[\s\S]*$/, ''), /<a href="https?:/);
   assert.deepEqual(preFiles, defFiles, 'same file set as the committed-settings build');
 });
 
-test('injected settings: site name replaces the fallback everywhere, takedown links the Issues URL, nothing else changes structure', async () => {
+test('injected settings: site name replaces the fallback everywhere, about links the Issues URL, nothing else changes structure', async () => {
   assert.equal(customA2, 0, 'the contact link is not an A-2 finding');
   for (const path of customFiles) assert.ok(!(await read(customOut, path)).includes(FALLBACK_SITE_NAME), `fallback name leaked into ${path}`);
   for (const path of customFiles.filter(p => p.endsWith('.html'))) {
@@ -98,9 +112,7 @@ test('injected settings: site name replaces the fallback everywhere, takedown li
   }
   assert.match(await read(customOut, 'about/index.html'), /<p>テスト名は、物語の構造を分析する非公式のサイトです。/);
   assert.match(await read(customOut, 'policy/index.html'), /<p>テスト名は非公式のサイトです。/);
-  const takedown = await read(customOut, 'takedown/index.html');
-  assert.ok(takedown.includes(`<a href="${ISSUES}" rel="noopener">${ISSUES}</a>`));
-  assert.ok(!takedown.includes(OPENING));
+  assert.ok((await read(customOut, 'about/index.html')).includes(`<a href="${ISSUES}" rel="noopener">${ISSUES}</a>`));
   assert.deepEqual(customFiles.filter(p => p !== 'sitemap.xml'), defFiles, 'same file set as the default build (plus sitemap.xml from the base URL)');
 });
 
@@ -110,12 +122,12 @@ test('no page in either build contains an email address', async () => {
   }
 });
 
-test('footer links (4 common pages + sitemap) resolve to existing files from every page depth; global nav keeps <= 5 items', async () => {
+test('footer links (3 common pages + sitemap) resolve to existing files from every page depth; global nav keeps <= 5 items', async () => {
   for (const path of defFiles.filter(p => p.endsWith('.html'))) {
     const page = await read(defOut, path);
     const footer = /<footer class="site-footer">([\s\S]*?)<\/footer>/.exec(page)?.[1] ?? '';
     const hrefs = [...footer.matchAll(/<a href="([^"]+)"/g)].map(m => m[1]!);
-    assert.equal(hrefs.length, 5, path);
+    assert.equal(hrefs.length, COMMON.length + 1, path);
     const targets = hrefs.map(h => posix.normalize(posix.join(posix.dirname(path), h)).replace(/\/?$/, '/index.html').replace(/^\.\//, '').replace(/^\/index\.html$/, 'index.html'));
     assert.deepEqual(targets, [...COMMON, 'sitemap'].map(d => `${d}/index.html`), path);
     for (const t of targets) assert.ok(existsSync(join(defOut, t)), `${path} → ${t}`);

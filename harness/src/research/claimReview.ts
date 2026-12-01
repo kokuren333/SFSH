@@ -2,10 +2,10 @@ import { readJson } from "../nkg/io.ts";
 import { isoLocal } from "../model/callLog.ts";
 import { stageWidth } from "../util/parallel.ts";
 import type { StageContext, StageResult } from "../job/context.ts";
-import { COPIED_TEXT_REDACTED, VERBATIM_RUN, sourceWindows } from "./claims.ts";
+import { COPIED_TEXT_REDACTED, VERBATIM_RUN, sourceWindows, workIdentityFor, type WorkIdentity } from "./claims.ts";
 import type { Claim, ClaimAction, ClaimFinding, ClaimReviewEntry, MissingAspect } from "./claimTypes.ts";
 import { buildReviewPrompt, buildRevisePrompt, REVIEW_SCHEMA, REVISE_SCHEMA, type ReviewItem, type ReviseItem } from "./prompts/claimReview.ts";
-import { scopeText } from "./prompts/common.ts";
+import { scopeText, workIdentityText } from "./prompts/common.ts";
 import { appendClaimsReview, RESEARCH_FILES, readClaims, readRawText, readSources, writeClaims } from "./researchIo.ts";
 import { hasVerbatimRun, normalizeForMatch, type NormalizedText } from "./textMatch.ts";
 import { REVIEW_MAX_ROUNDS } from "../nkg/review.ts";
@@ -42,6 +42,8 @@ export interface ReviewClaimsOptions {
   maxRounds?: number;
   claimIds?: string[];
   workTitle?: string;
+  /** D-1: the work's identity (medium / creators / first release) for the review prompt (defaults to work.json). */
+  work?: WorkIdentity;
 }
 
 /** WP-2.1 additions to a claims_review.json entry (the base type lives in claimTypes.ts). */
@@ -94,7 +96,9 @@ function lastRoundClaimNote(round: number, maxRounds: number): string {
 
 export async function reviewClaims(ctx: StageContext, opts: ReviewClaimsOptions = {}): Promise<StageResult> {
   const maxRounds = Math.max(1, opts.maxRounds ?? REVIEW_MAX_ROUNDS);
-  const workTitle = opts.workTitle ?? ctx.workId;
+  const work = workIdentityFor(ctx.workDir, opts.work);
+  const workTitle = opts.workTitle ?? work?.title ?? ctx.workId;
+  const identity = work ? workIdentityText({ ...work, title: workTitle }, "review") : null;
   const warnings: string[] = [];
   const claims = readClaims(ctx.workDir);
   const byId = new Map(claims.map((c) => [c.claim_id, c]));
@@ -166,7 +170,7 @@ export async function reviewClaims(ctx: StageContext, opts: ReviewClaimsOptions 
       const hres = await ctx.haiku.call({
         task: "s1.claims.review",
         prompt:
-          buildReviewPrompt(workTitle, items, covered, [scopeText(ctx.range),readJson<{kind?:string}>(ctx.workDir,"work.json",{}).kind === "nonfiction" ? "非物語BKG。著者の主張と事実の実証を混同していればmisclassified、範囲外の論証はoverreach。" : null].filter(Boolean).join("\n")||null) +
+          buildReviewPrompt(workTitle, items, covered, [scopeText(ctx.range),readJson<{kind?:string}>(ctx.workDir,"work.json",{}).kind === "nonfiction" ? "非物語BKG。著者の主張と事実の実証を混同していればmisclassified、範囲外の論証はoverreach。" : null].filter(Boolean).join("\n")||null, identity) +
           priorClaimBlock(
             batch.map((c) => ({ claim_id: c.claim_id, history: history.get(c.claim_id) ?? [] })),
             round,

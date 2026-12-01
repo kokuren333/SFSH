@@ -150,7 +150,7 @@ export async function targetedRound(
   if (result.newSources.length) {
     const before = new Set(readClaims(ctx.workDir).map((c) => c.claim_id));
     try {
-      const er = await extractClaims(ctx, { sourceIds: result.newSources, workTitle: o.work.title, focus: targets.map((t) => t.target) });
+      const er = await extractClaims(ctx, { sourceIds: result.newSources, workTitle: o.work.title, work: o.work, focus: targets.map((t) => t.target) });
       er.outputs.forEach((x) => o.outputs.add(x));
       o.warnings.push(...er.warnings);
     } catch (e) {
@@ -374,7 +374,7 @@ export async function gapFill(ctx: StageContext, opts: { work: WorkBrief; maxRou
   let reviewed = 0;
   if (newIds.length) {
     try {
-      const rr = await reviewClaims(ctx, { claimIds: newIds, workTitle: opts.work.title });
+      const rr = await reviewClaims(ctx, { claimIds: newIds, workTitle: opts.work.title, work: opts.work });
       rr.outputs.forEach((x) => outputs.add(x));
       warnings.push(...rr.warnings);
       reviewed = Number(rr.metrics.reviewed ?? 0);
@@ -449,7 +449,7 @@ async function bookFollowUp(ctx:StageContext,work:WorkBrief):Promise<StageResult
   const aspects=["B01","B02","B03","B05"].filter(a=>claims.filter(c=>c.aspects.includes(a)).length<3);
   if(!aspects.length)return {outputs:[],metrics:{book_shortfalls:0},warnings:[]};
   const r=await runSearch(ctx,{round:2,aspects,work,maxSearches:8});
-  const c=await extractClaims(ctx,{workTitle:work.title});
-  const v=await reviewClaims(ctx,{workTitle:work.title,maxRounds:2});
+  const c=await extractClaims(ctx,{workTitle:work.title,work});
+  const v=await reviewClaims(ctx,{workTitle:work.title,work,maxRounds:2});
   return {outputs:[...r.outputs,...c.outputs,...v.outputs],metrics:{book_shortfalls:aspects.length,...r.metrics},warnings:[...r.warnings,...c.warnings,...v.warnings]};
 }

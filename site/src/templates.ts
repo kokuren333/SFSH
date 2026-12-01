@@ -56,7 +56,6 @@ export function searchForm(prefix: string, id: string): Raw {
 export const commonPages = [
   { dir: 'about', title: 'このサイトについて' },
   { dir: 'policy', title: '方針' },
-  { dir: 'takedown', title: '取り下げ依頼の窓口' },
   { dir: 'spoilers', title: 'ネタバレについて' },
 ] as const;
 /** rootOverride: link prefix used instead of the relative one (404.html is served by Pages at any depth, M5). */

@@ -35,10 +35,14 @@ export interface ReviewItem {
   context: string;
 }
 
-export function buildReviewPrompt(workTitle: string, items: ReviewItem[], coveredAspects: Record<string, number>, scope?: string | null): string {
+export function buildReviewPrompt(workTitle: string, items: ReviewItem[], coveredAspects: Record<string, number>, scope?: string | null, identity?: string | null): string {
   const lines: string[] = [];
   lines.push(`あなたは物語作品『${workTitle}』の調査結果のレビュー担当です。各 claim を、添えた出典本文の周辺と突き合わせて問題を指摘してください。書き換えはしません。指摘だけを返します。`);
   lines.push("");
+  if (identity) {
+    lines.push(identity);
+    lines.push("");
+  }
   lines.push("## 指摘の種類（type）");
   lines.push("- unsupported: 添えた出典本文がその claim を支持していない。");
   lines.push("- overreach: 出典から言える範囲を超えた推論・一般化。");

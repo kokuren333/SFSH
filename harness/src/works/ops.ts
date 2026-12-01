@@ -7,7 +7,8 @@
  * - takedown: hold + rebuild the site without the work + verify that dist/ holds no trace of it, then (M5, WP-5.3)
  *             the injected publish hook: push-pre verification → snapshot push → post-push check → 404 check.
  *             Without a hook (publish/ not initialized) the push is recorded as not run.
- * - purge:    takedown + delete the work's gen/, releases/ and check/ (research/, nkg/, work.json and ledger records are kept).
+ * - purge:    takedown + LOCAL deletion of the work's generated files gen/, releases/ and check/ (research/, nkg/,
+ *             work.json and ledger records are kept). It makes no claim about git history or copies outside this PC.
  *
  * The ledger (logs/LEDGER.md) is only ever appended to, one `- OPS …` line per operation.
  */

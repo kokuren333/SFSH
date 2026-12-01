@@ -76,13 +76,13 @@ export async function followUp(ctx: StageContext, opts: FollowUpOptions): Promis
   let newClaimIds: string[] = [];
   if (newSources.length) {
     const claimIdsBefore = new Set(readClaims(ctx.workDir).map((c) => c.claim_id));
-    const er = await extractClaims(ctx, { sourceIds: newSources, workTitle: opts.work.title });
+    const er = await extractClaims(ctx, { sourceIds: newSources, workTitle: opts.work.title, work: opts.work });
     er.outputs.forEach((o) => outputs.add(o));
     warnings.push(...er.warnings);
     metrics.extracted = er.metrics.extracted ?? 0;
     newClaimIds = readClaims(ctx.workDir).filter((c) => !claimIdsBefore.has(c.claim_id) && c.status === "active").map((c) => c.claim_id);
     if (newClaimIds.length) {
-      const rr = await reviewClaims(ctx, { claimIds: newClaimIds, maxRounds: opts.reviewRounds ?? REVIEW_MAX_ROUNDS, workTitle: opts.work.title });
+      const rr = await reviewClaims(ctx, { claimIds: newClaimIds, maxRounds: opts.reviewRounds ?? REVIEW_MAX_ROUNDS, workTitle: opts.work.title, work: opts.work });
       rr.outputs.forEach((o) => outputs.add(o));
       warnings.push(...rr.warnings);
       metrics.reviewed = rr.metrics.reviewed ?? 0;

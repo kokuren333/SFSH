@@ -17,7 +17,7 @@
 | U-05 (c) | 独自ドメインを使うか | 使う場合は DNS 設定と、ビルドに `CNAME` ファイルを出す小改修（push 前検証 (a) で `CNAME` だけを許可する。`.nojekyll` と同じ扱い）が開設前に必要。使わなければ改修不要 | 使わない |
 | U-07 | 開設後の公開の運用 | `auto`: 作品が完成したら自動で公開（気になれば `hold`／`takedown`）／`manual`: `built` で止まり、オーナーの `sfsh publish` でまとめて公開 | `auto` |
 | U-08 | 専門家（弁護士等）の確認を挟むか | 挟む場合は運用を `manual` にして、確認後に `sfsh publish` する形が最小 | 挟まない |
-| U-10 | 取り下げ依頼の窓口 | 公開リポジトリの Issues（個人の連絡先を出さない）／別の窓口。メールアドレスにする場合は push 前検証 (c) がメールアドレスを止めるため、`publish.json` の `allow_emails` にそのアドレスだけを登録する | 公開リポジトリの Issues |
+| U-10 | お問い合わせ・取り下げ依頼の連絡先（about に1行） | 公開リポジトリの Issues（個人の連絡先を出さない）／別の窓口。メールアドレスにする場合は push 前検証 (c) がメールアドレスを止めるため、`publish.json` の `allow_emails` にそのアドレスだけを登録する | 公開リポジトリの Issues |
 | U-14 | 公開サイトの名称（内部名 SFSH と分けるか） | `harness/config/site.json` の `site_name` に入れるだけで全ページ（ヘッダ・各ページのタイトル・方針ページ）が差し替わる。未設定の表示は「SFSH（仮称）」 | 未定（開設時に決める）。決まらなければ「SFSH（仮称）」のまま開設できる |
 | U-15 | 収益化・広告・アクセス解析・検索エンジン登録 | 広告・解析を入れる場合は外部スクリプトになり push 前検証 (d) が止めるため、設計変更として PM の判断が要る | すべてなし（解析なし・広告なし）、検索登録は許可 |
 
@@ -84,16 +84,7 @@ M5 で試験用 bare に対して行った確認を、公開リポジトリと�
    git --git-dir %TEMP%\sfsh-mirror.git ls-tree -r --name-only main # site/.publish-stage のファイル一覧と一致
    node harness/src/cli.ts publish verify-url                        # 全ファイルの sha256 が release-manifest.json と一致
    ```
-2. **取り下げ訓練（ダミー作品、15分以内）**
-   ```
-   node harness/probes/m5_dummy_work.ts --id novel-sfsh-takedown-drill-open-2026   # M5 のダミー（Restricted の記録）とは別 ID で作る
-   node harness/src/cli.ts publish                            # ダミー作品が公開 URL に出ることを確認
-   node harness/src/cli.ts takedown <ダミーの work_id> --reason "開設後の取り下げ訓練"
-   ```
-   - takedown の出力で `push: pushed production …` と `URL 404 check: ok: <base_url>works/<id>/ → 404, catalog clean (public URL)` を確認する。所要時間（指示から完了まで）を記録する（目標15分）。
-   - 履歴からも消えたこと: 上の mirror を取り直して `rev-list --all --count` が 1、`git --git-dir … grep <ダミーの題名> main` が空。
-   - 最後に `node harness/src/cli.ts purge <ダミーの work_id>`。
-3. 台帳に CP を書く（日時、release_id、コミット、照合結果、takedown の所要時間、404 の確認）。
+2. 台帳に CP を書く（日時、release_id、コミット、照合結果）。
 
 ## 7. 開設をやめる・止めるとき
 

@@ -251,10 +251,8 @@ async function research(
   const fetchStart = budget.fetchesUsed;
   if (candidatesFile.selected.length > 0) {
     const view: BudgetState = {
+      ...budget, // D-2: startedAt + pausedMs (a re-identification after an answer keeps the excluded waits)
       limits: { ...budget.limits, fetches: Math.min(budget.limits.fetches, budget.fetchesUsed + IDENTIFY_BUDGET.fetches) },
-      searchesUsed: budget.searchesUsed,
-      fetchesUsed: budget.fetchesUsed,
-      startedAt: budget.startedAt,
     };
     const fr = await fetcher.fetchAll(candidatesFile.selected, {
       workDir: staging,
@@ -381,7 +379,9 @@ function resolveCandidate(r: ResolveContext): IdentifyResult {
   const cardMap = new Map(cards.map((c) => [c.source_id, c]));
   const titleStatus = decideTitleStatus(cand.evidence, cardMap);
   const evidenceIds = [...new Set(cand.evidence.map((e) => e.source_id))].sort();
-  const basis = readingBasis(cand.title_reading, loaded.values());
+  // D-1: only the picked candidate's own sources count from here on (reading basis included)
+  const keep = pickedSourceIds(cand);
+  const basis = readingBasis(cand.title_reading, [...loaded.values()].filter((s) => keep.has(s.card.source_id)));
 
   let workId = findExistingWork(index, cand);
   if (!workId) {
@@ -395,6 +395,10 @@ function resolveCandidate(r: ResolveContext): IdentifyResult {
   }
 
   // e. resolution
+  // D-1 (ブラインドサイト, job 20261127-0003): the staging dir holds the sources of EVERY candidate. Only the picked
+  // candidate's own sources become the work's material; the rest are dropped here (before the move / merge, so both
+  // paths obey it) and listed in the identification trace for audit.
+  trace.source_filter = separateUnpickedSources(staging, cand, finalists, keep);
   trace.decision = { status: "resolved", work_id: workId, title: cand.title, title_status: titleStatus, evidence_source_ids: evidenceIds, reading_basis: basis };
   writeJsonAtomic(traceFile, trace);
   const target = path.join(deps.worksDir, workId);
@@ -530,6 +534,52 @@ export function resolvePickedWork(input: IdentifyInput, workId: string, deps: Pi
 }
 
 // ---------------------------------------------------------------- helpers
+
+/** D-1: source ids that back a candidate — title evidence, kind evidence and attested aliases. */
+export function pickedSourceIds(c: Pick<VerifiedCandidate, "evidence" | "kind_evidence" | "aliases">): Set<string> {
+  return new Set([
+    ...(c.evidence ?? []).map((e) => e.source_id),
+    ...(c.kind_evidence ?? []).map((e) => e.source_id),
+    ...(c.aliases ?? []).flatMap((a) => a.source_ids ?? []),
+  ]);
+}
+
+export interface SourceFilterRecord {
+  rule: "picked_candidate_sources_only";
+  kept: string[];
+  /** Kept sources that also back an unpicked candidate (they back the picked one too, so they stay). */
+  shared_with_unpicked: string[];
+  /** Dropped from the work's material: card metadata only (the saved text is deleted). */
+  dropped: { source_id: string; url: string; tier: string; title: string; backs_unpicked: string[] }[];
+}
+
+/**
+ * D-1: rewrite the staging research/sources.json to the picked candidate's sources and delete the saved texts of the
+ * others (research/raw/<sid>.*). Search / fetch / candidate logs stay as they are (traceability; the dropped URLs
+ * stay in fetch_log so later rounds do not fetch them again).
+ */
+function separateUnpickedSources(staging: string, cand: VerifiedCandidate, finalists: VerifiedCandidate[], keep: Set<string>): SourceFilterRecord {
+  const sR = path.join(staging, "research");
+  const cards = readJsonOr<SourceCard[]>(path.join(sR, "sources.json"), []);
+  const others = finalists.filter((f) => f !== cand).map((f) => ({ label: `${f.title} (${f.medium}${f.first_release_year != null ? `, ${f.first_release_year}` : ""})`, ids: pickedSourceIds(f) }));
+  const backsOthers = (sid: string) => others.filter((o) => o.ids.has(sid)).map((o) => o.label);
+  const kept = cards.filter((c) => keep.has(c.source_id));
+  const dropped = cards.filter((c) => !keep.has(c.source_id));
+  if (dropped.length) {
+    writeJsonAtomic(path.join(sR, "sources.json"), kept);
+    const rawDir = path.join(sR, "raw");
+    const rawFiles = fs.existsSync(rawDir) ? fs.readdirSync(rawDir) : [];
+    for (const c of dropped) {
+      for (const f of rawFiles) if (f === c.source_id || f.startsWith(`${c.source_id}.`)) fs.rmSync(path.join(rawDir, f), { force: true });
+    }
+  }
+  return {
+    rule: "picked_candidate_sources_only",
+    kept: kept.map((c) => c.source_id),
+    shared_with_unpicked: kept.map((c) => c.source_id).filter((sid) => backsOthers(sid).length > 0),
+    dropped: dropped.map((c) => ({ source_id: c.source_id, url: c.final_url || c.url, tier: c.tier, title: c.title, backs_unpicked: backsOthers(c.source_id) })),
+  };
+}
 
 /** Keep all non-search events and only the first `cap` search events. */
 export function capSearchEvents(events: WebSearchEvent[], cap: number): { events: WebSearchEvent[]; observed: number } {

@@ -7,6 +7,7 @@ import { decodeBody, extractMainText } from "./extract.ts";
 import { robotsForStatus, type RobotsPolicy } from "./robots.ts";
 import { loadSourceTiers, resolveTier, siteKey, type SourceTierEntry } from "./tiers.ts";
 import { hasPrivateAddress, httpUrl, localIso, normalizeUrl, sourceIdFor } from "./url.ts";
+import { wallLeftMs } from "../wallClock.ts";
 
 export { loadDenylist, isDenied } from "./denylist.ts";
 export type { Denylist, DenylistConfig } from "./denylist.ts";
@@ -94,7 +95,7 @@ export function createFetcher(opts: FetcherOptions = {}): Fetcher {
 
   function checkBudget(ctx: FetchContext, firstGet: boolean): void {
     if ((firstGet && ctx.budget.fetchesUsed >= ctx.budget.limits.fetches)
-      || (ctx.now?.() ?? new Date()).getTime() - Date.parse(ctx.budget.startedAt) >= ctx.budget.limits.wallMs) {
+      || wallLeftMs(ctx.budget, ctx.now?.() ?? new Date()) <= 0) {
       throw new Skipped("budget_exceeded", "Page count or wall-clock budget exhausted");
     }
   }

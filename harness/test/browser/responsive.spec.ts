@@ -14,7 +14,7 @@ test('T00 page inventory: every page kind present, >=1 work with each of A, B, C
   const figs = { A: m.works.filter((w) => w.figures.A).map((w) => w.id), B: m.works.filter((w) => w.figures.B).map((w) => w.id), C: m.works.filter((w) => w.figures.C).map((w) => w.id) };
   rec.add({ worksDir: m.worksDir, dist: m.dist, build: m.buildOutput, pages: m.pages.length, works: m.works.map((w) => w.id), kinds: counts, figures: figs });
   expect(counts.other ?? 0, 'unclassified pages: ' + m.pages.filter((p) => p.kind === 'other').map((p) => p.path).join(', ')).toBe(0);
-  for (const k of ['top', 'index', 'search', 'work', 'relations', 'reverse-plot', 'about', 'policy', 'takedown', 'spoilers', 'sitemap', '404']) expect(counts[k] ?? 0, `kind ${k}`).toBeGreaterThan(0);
+  for (const k of ['top', 'index', 'search', 'work', 'relations', 'reverse-plot', 'about', 'policy', 'spoilers', 'sitemap', '404']) expect(counts[k] ?? 0, `kind ${k}`).toBeGreaterThan(0);
   expect(figs.A.length, 'works with figure A').toBeGreaterThan(0);
   expect(figs.B.length, 'works with figure B').toBeGreaterThan(0);
   expect(figs.C.length, 'works with figure C').toBeGreaterThan(0);

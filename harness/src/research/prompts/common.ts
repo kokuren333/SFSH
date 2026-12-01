@@ -61,6 +61,31 @@ export function scopeText(range: readonly RangeLike[] | null | undefined): strin
   return lines.join("\n");
 }
 
+const MEDIUM_JA: Record<string, string> = { book: "書籍", novel: "小説", manga: "漫画", anime: "アニメ", film: "映画", drama: "ドラマ", game: "ゲーム", other: "その他" };
+
+/** "小説、作者 ピーター・ワッツ、初出 2006年" — the identity of the work in words (D-1). */
+export function workIdentity(w: Pick<WorkBrief, "medium" | "creators" | "first_release">): string {
+  const parts = [`媒体 ${MEDIUM_JA[w.medium] ?? w.medium}（${w.medium}）`, `作者/製作 ${w.creators.filter(Boolean).join("、") || "不明"}`];
+  parts.push(`初出 ${w.first_release ? `${w.first_release}年` : "不明"}`);
+  return parts.join("、");
+}
+
+/**
+ * D-1 (ブラインドサイト, job 20261127-0003: a novel's claims mixed with a same-title documentary film's): which work the
+ * claim stages are about, by medium / creators / first release, and what to do with text about another work. This is
+ * an instruction to the model (claims are extracted / reviewed accordingly); it is not a publish condition (G-1).
+ */
+export function workIdentityText(w: Pick<WorkBrief, "title" | "medium" | "creators" | "first_release">, role: "extract" | "review"): string {
+  const lines = ["## 対象作品の同定（厳守）", `- 対象は『${w.title}』（${workIdentity(w)}）だけ。`];
+  if (role === "extract") {
+    lines.push("- 同じ題名・似た題名の別作品（別の媒体の作品、別の作者の作品、映画化・ドラマ化・記録映画・同名の別作品など）についての記述は、出典に書かれていても claim にしない。");
+    lines.push("- 出典が対象作品と別作品の両方を扱っているときは、対象作品についての記述だけを取り出す。どちらの作品の話か判別できない記述は claim にしない。");
+  } else {
+    lines.push("- 対象作品以外の作品（同名・類似名の別媒体・別作者の作品、映画化・記録映画など）についての claim が混じっていたら、unsupported として指摘し、evidence に「別作品（どの作品か）の記述」と書く。");
+  }
+  return lines.join("\n");
+}
+
 export function workLine(w: WorkBrief): string {
   const parts = [`題名: ${w.title}`, `作者/製作: ${w.creators.join("、") || "不明"}`, `媒体: ${w.medium}`];
   if (w.first_release) parts.push(`初出: ${w.first_release}`);

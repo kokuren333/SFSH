@@ -81,7 +81,7 @@ const COMMANDS: Record<string, CommandSpec> = {
   },
   purge: {
     usage: "purge <work_id> [--reason <t>] [--out site/dist] [--base-url <url>] [--json]",
-    summary: "Takedown (incl. push) + delete the work's gen/, releases/, check/ (keeps research/, nkg/, work.json) (§5.4)",
+    summary: "Takedown (incl. push) + delete the work's generated files gen/, releases/, check/ locally (keeps research/, nkg/, work.json; does not erase git history or outside copies) (§5.4)",
     positional: 1,
     run: (a) => purgeCommand(a),
   },

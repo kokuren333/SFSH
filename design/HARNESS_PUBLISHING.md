@@ -41,7 +41,7 @@
 | `BLOCKED`（clone check） | `git -C harness-publish remote -v` を見て `origin` を設定の URL だけにする。ハーネス側に remote があれば消す（`git remote -v`）。壊れていれば `harness-publish/` を消して再実行（clone し直す。公開側の履歴は GitHub にある）。 |
 | `FAILED`（`file_rewrites … occurs 0 times`） | 元の文言が変わった。`harness-export.json` の `from` を今の文言に合わせる（ハーネス側の正本の意味が変わっていないか確かめる）。 |
 | `FAILED`（push の拒否・認証） | 資格情報（Git Credential Manager）を確かめる。公開側に別の更新があって fast-forward できない場合は、`harness-publish/` を消して再実行（最新を clone し、その上に積む）。 |
-| 公開してはいけないものを公開してしまった | まず秘密情報なら無効化する。次に正本を直して `harness-publish` で消した版を積む。履歴に残った版の消去は GitHub Support への依頼（`RUNBOOK.md` 6 と同じ手続き）。 |
+| 公開してはいけないものを公開してしまった | まず秘密情報なら無効化する。次に正本を直して `harness-publish` で消した版を積む。必要なら GitHub Support に旧版の削除を依頼する。 |
 
 ## 4. 開設時の記録（参考）
 

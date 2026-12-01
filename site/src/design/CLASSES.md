@@ -9,7 +9,7 @@ Each line names a class or element role emitted by worker S. Figure-specific hoo
 - `mobile-menu`: native details menu visible below the tablet breakpoint.
 - `wide-nav`: expanded navigation visible from the tablet breakpoint.
 - `text-column`: centered main text column with responsive gutters.
-- `site-footer`: unofficial notice and a secondary nav to the four common pages (about, policy, takedown, spoilers) and the sitemap.
+- `site-footer`: unofficial notice and a secondary nav to the three common pages (about, policy, spoilers) and the sitemap.
 - `coverage`: coverage and spoiler level on the work entrance screen.
 - `figure-entrances`: large links to reverse plot and relations.
 - `text-block`: escaped authored paragraphs, optionally spoiler folded.
