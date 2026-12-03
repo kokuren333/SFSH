@@ -2,6 +2,7 @@ import { resolveTier } from "./fetch/tiers.ts";
 import { isoLocal } from "../model/callLog.ts";
 import type { StageContext, StageResult } from "../job/context.ts";
 import { filterSelections, recordSearchCall, urlMatchKey, type CandidateFilterResult, type ModelSelection, type SearchCallRecord } from "./candidates.ts";
+import { paperHints } from "../paper/profile.ts";
 import { ASPECT_GUIDE, type WorkBrief } from "./prompts/common.ts";
 import { buildSearchPrompt, buildSupplementPrompt, MAX_SELECTIONS, SEARCH_SCHEMA, SUPPLEMENT_MAX_SELECTIONS } from "./prompts/search.ts";
 import {
@@ -343,7 +344,7 @@ export async function runSearch(ctx: StageContext, opts: RunSearchOptions): Prom
     aspects: opts.aspects,
     maxSearches: cap,
     round: opts.round,
-    hints: opts.hints,
+    hints: paperHints(ctx.workDir).length ? [...(opts.hints??[]),...paperHints(ctx.workDir)] : opts.hints,
     instructionUrls: opts.instructionUrls,
     avoidUrls: [...new Set([...readSources(ctx.workDir).map((c) => c.url), ...readFetchLog(ctx.workDir).map((d) => d.url)])],
   });

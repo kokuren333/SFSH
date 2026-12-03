@@ -1,3 +1,6 @@
+import { isPaper, paperProfile } from "../paper/profile.ts";
+import { PAPER_MENU } from "../paper/menu.ts";
+import { FACTCHECK_FILE, type FactCheckFile } from "../research/factcheck.ts";
 import { BOOK_GROUPS } from "./elements.ts";
 import { readWork } from "../works/store.ts";
 /**
@@ -128,7 +131,7 @@ const DEFAULT_PHASE_LABELS = ["序盤", "中盤", "結末"];
 export async function buildPhases(ctx: StageContext): Promise<StageResult> {
   const inp = loadInputs(ctx);
   if (readWork(ctx.workDir).kind === "nonfiction") {
-    const phases = ["問いと前提", "論証の展開", "帰結と留保"].map((label,i) => ({id:`ph${i+1}`,label,order:i+1,scope:"論理上の区分（原著の章番号ではない）",claim_refs:[]}));
+    const phases = (isPaper(ctx.workDir) ? ["背景・目的", "方法・結果", "考察・限界"] : ["問いと前提", "論証の展開", "帰結と留保"]).map((label,i) => ({id:`ph${i+1}`,label,order:i+1,scope:"論理上の区分（原著の章番号ではない）",claim_refs:[]}));
     return { outputs:[writeJson(ctx.workDir,NKG_FILES.phases,{phases,fallback:false})], metrics:{phases:3}, warnings:[] };
   }
   const warnings: string[] = [];
@@ -650,7 +653,7 @@ function finalizeContext(inp: S2Inputs, phases: { id: string; label?: string }[]
 /** Fact layer (M01, M03, M04, M05, M08, M09, M12 when enabled): Luna → Haiku review → Luna revise. */
 export function buildFactLayer(ctx: StageContext, maxRounds = REVIEW_MAX_ROUNDS): Promise<StageResult> {
   const kind = readWork(ctx.workDir).kind;
-  const groups = kind === "nonfiction" ? [BOOK_GROUPS[0]] : kind === "mixed" ? [...FACT.groups, BOOK_GROUPS[0]] : FACT.groups;
+  const groups = isPaper(ctx.workDir) ? [{name:"paper_core",kinds:PAPER_MENU.filter(m=>!["P05","P08"].includes(m.module)).map(m=>m.type)}] : kind === "nonfiction" ? [BOOK_GROUPS[0]] : kind === "mixed" ? [...FACT.groups, BOOK_GROUPS[0]] : FACT.groups;
   return buildLayer(ctx, { ...FACT, groups }, maxRounds);
 }
 
@@ -658,7 +661,7 @@ export function buildFactLayer(ctx: StageContext, maxRounds = REVIEW_MAX_ROUNDS)
 export function buildInterpLayer(ctx: StageContext, maxRounds = REVIEW_MAX_ROUNDS): Promise<StageResult> {
   const kind = readWork(ctx.workDir).kind;
   const extra=readModuleSelection(ctx.workDir)?.module_selection.some(m=>m.module==="B11"&&m.enabled);
-  const groups = kind === "nonfiction" ? [BOOK_GROUPS[1]] : kind === "mixed" || extra ? [...INTERP.groups, BOOK_GROUPS[1]] : INTERP.groups;
+  const groups = isPaper(ctx.workDir) ? [{name:"paper_discussion",kinds:PAPER_MENU.filter(m=>["P05","P08"].includes(m.module)).map(m=>m.type)}] : kind === "nonfiction" ? [BOOK_GROUPS[1]] : kind === "mixed" || extra ? [...INTERP.groups, BOOK_GROUPS[1]] : INTERP.groups;
   return buildLayer(ctx, { ...INTERP, groups }, maxRounds);
 }
 
@@ -734,6 +737,7 @@ export async function assembleNkg(ctx: StageContext): Promise<StageResult> {
   }
 
   const nkg: Nkg = {
+    ...(paperProfile(ctx.workDir)?.factcheck?{fact_checks:readJson<FactCheckFile>(ctx.workDir,FACTCHECK_FILE,{targets:[],excluded:[]}).targets}:{}),
     schema_version: "1.0",
     work: buildWork(ctx, inp, phases),
     sources: inp.cards.map(toNkgSource),

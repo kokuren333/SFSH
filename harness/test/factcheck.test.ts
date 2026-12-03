@@ -10,7 +10,7 @@ import { fakePort } from '../src/nkg/testFixtures.ts';
 import { fixtures } from '../../site/fixtures/data.ts';
 import { factChecks } from '../../site/src/book.ts';
 const tmp=()=>fs.mkdtempSync(path.join(os.tmpdir(),'sfsh-p3-'));
-function setup(){const dir=tmp();makeFixtureWork(dir);return dir;}
+function setup(){const dir=tmp();makeFixtureWork(dir);const file=path.join(dir,"work.json");const work=JSON.parse(fs.readFileSync(file,"utf8"));work.kind="nonfiction";work.paper={doi:"10.1234/test",arxiv_id:null,journal:null,source_ids:["s1"]};fs.writeFileSync(file,JSON.stringify(work));return dir;}
 const noCall=fakePort('luna',()=>{throw Error('unexpected model call');});
 test('P3 first pass limits candidates to numeric/criteria/branch/dosage, excludes bibliography',()=>{
  for(const text of ['閾値は5です','診断基準で分類します','条件によって分岐します','投与量と禁忌を確認します'])assert.ok(claimKinds({text,aspects:['B02']}).length);
@@ -31,7 +31,7 @@ test('P3 three states render labels, both sources and conflict reservation witho
  const w=structuredClone(fixtures[0]!);w.book={nodes:[],edges:[],pages:[],fact_checks:['verified','book_only','conflict'].map((status,i)=>({claim_id:`c${i}`,text:'基準値は5です',status:status as FactCheck['status'],book_source_ids:[w.sources[0]!.source_id],external_source_ids:status==='book_only'?[]:[w.sources[0]!.source_id]}))};
  const h=factChecks(w)!.__raw;for(const label of ['裏取り済み','本の記述のみ','外部情報と矛盾','断定しません','裏取り側の出典'])assert.ok(h.includes(label));assert.equal((h.match(/data-verification=/g)??[]).length,3);assert.ok(!h.includes('<blockquote'));
 });
-test('Dormant integrity helper detects any missing status across report/NKG/public and unsupported verified numeric display',()=>{
+test('Paper integrity helper detects any missing status across report/NKG/public and unsupported verified numeric display',()=>{
  const dir=setup();const claim={...fixtureClaims()[2]!,text:'診断基準は5',source_ids:['s1']};fs.writeFileSync(path.join(dir,'research/claims.json'),JSON.stringify([claim]));const targets=defaultTargets([claim]);const w=structuredClone(fixtures[0]!);w.sources=[{...w.sources[0]!,source_id:'s1'}];w.book={nodes:[],edges:[],pages:[],fact_checks:targets};
  fs.mkdirSync(path.join(dir,'nkg'));fs.writeFileSync(path.join(dir,FACTCHECK_FILE),JSON.stringify({targets,excluded:[]}));fs.writeFileSync(path.join(dir,'nkg/nkg.json'),JSON.stringify({fact_checks:targets}));assert.deepEqual(checkFactChecks(dir,w),[]);
  w.book.fact_checks=[];assert.match(checkFactChecks(dir,w).join(),/状態欠落/);w.book.fact_checks=structuredClone(targets);w.book.fact_checks[0]!.status='verified';assert.match(checkFactChecks(dir,w).join(),/裏取り根拠なし|不一致/);
@@ -55,7 +55,7 @@ test('P3 quotation checks cover verification prose with its Luna authorship; met
  const {inA1Scope,authorOf}=await import('../src/check/leaves.ts');const p=['book','fact_checks',0,'text'];assert.equal(inA1Scope(p),true);assert.equal(authorOf({},p,new Map()).author,'luna');for(const key of ['claim_id','status','book_source_ids','external_source_ids'])assert.equal(inA1Scope(['book','fact_checks',0,key]),false);
 });
 
-test('Dormant integrity helper rejects duplicate badges and preserves the original book-side source set',()=>{
+test('Paper integrity helper rejects duplicate badges and preserves the original book-side source set',()=>{
  const dir=setup();const claim={...fixtureClaims()[2]!,text:'診断基準5',source_ids:['s1']};fs.writeFileSync(path.join(dir,'research/claims.json'),JSON.stringify([claim]));const targets=defaultTargets([claim]);const w=structuredClone(fixtures[0]!);w.sources=[{...w.sources[0]!,source_id:'s1'}];w.book={nodes:[],edges:[],pages:[],fact_checks:structuredClone(targets)};
  fs.mkdirSync(path.join(dir,'nkg'));fs.writeFileSync(path.join(dir,FACTCHECK_FILE),JSON.stringify({targets,excluded:[]}));fs.writeFileSync(path.join(dir,'nkg/nkg.json'),JSON.stringify({fact_checks:targets}));
  w.book.fact_checks!.push({...targets[0]!,status:'verified'});assert.match(checkFactChecks(dir,w).join(),/重複/);w.book.fact_checks=structuredClone(targets);w.book.fact_checks[0]!.book_source_ids=[];assert.match(checkFactChecks(dir,w).join(),/不一致/);

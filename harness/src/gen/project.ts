@@ -653,6 +653,7 @@ export function buildProjection(inp: ProjectionInput): { projection: PublicWork;
     sources: [],
   };
 
+  if (inp.work?.paper) pw.paper=structuredClone(inp.work.paper);
   const bookNodes = pubNodes.filter(n=>BOOK_TYPES.includes(n.type as never)||n.type==="BookTopic") as BookNode[];
   if (bookNodes.length || nkg.work.kind === "nonfiction") {
     pw.book = {
@@ -766,6 +767,7 @@ export function buildProjection(inp: ProjectionInput): { projection: PublicWork;
   });
   pw.pages.quiz = quiz;
 
+  for (const id of pw.paper?.source_ids ?? []) referenced.add(id);
   for (const f of nkg.fact_checks ?? []) for (const id of [...f.book_source_ids,...f.external_source_ids]) referenced.add(id);
   // ---- sources: only those referenced by included elements, card order ----
   const sources: PublicSource[] = srcOrder

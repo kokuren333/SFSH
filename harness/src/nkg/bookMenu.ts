@@ -1,3 +1,4 @@
+import { PAPER_MENU } from "../paper/menu.ts";
 /** A17: extensible menu, never a mandatory checklist. New pages can reuse BookTopic/BookLink. */
 export const BOOK_MENU = [
   { module: 'B01', type: 'Thesis', label: '中心命題', slug: 'thesis', guide: '本の中心命題。著者の主張として帰属を明示する' },
@@ -11,7 +12,8 @@ export const BOOK_MENU = [
   { module: 'B09', type: 'Chronology', label: '時系列', slug: 'chronology', guide: '歴史的な時間軸。物語の開示順ではない。対象に必要な場合だけ選択' },
   { module: 'B10', type: 'OpenQuestion', label: '未解決・留保', slug: 'open-questions', guide: '未解決点・留保・資料限界・予測の条件' },
 ] as const;
-export const BOOK_TYPES = BOOK_MENU.map(m => m.type);
+export const ALL_BOOK_MENU = [...BOOK_MENU, ...PAPER_MENU];
+export const BOOK_TYPES = ALL_BOOK_MENU.map(m => m.type);
 export type WorkKind = 'fiction' | 'nonfiction' | 'mixed';
 /** Legacy display compatibility only. Identification must supply evidence for every new resolution. */
 export function displayKind(w: { kind?: WorkKind | null }): WorkKind { return w.kind ?? 'fiction'; }

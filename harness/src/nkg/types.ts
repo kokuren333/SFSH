@@ -124,7 +124,7 @@ export interface QuizNode extends NodeBase {
 }
 
 export interface BookNode extends NodeBase {
-  type: "Thesis" | "Argument" | "Concept" | "Evidence" | "Outline" | "AuthorContext" | "Criticism" | "Assumption" | "Chronology" | "OpenQuestion" | "BookTopic" | "Term" | "ConceptRelation" | "Procedure" | "DecisionCriterion" | "NumericCriterion" | "ChapterIssue";
+  type: "ResearchDesign" | "Participants" | "PaperResult" | "Statistics" | "PaperLimit" | "AuthorConclusion" | "IMRaDIssue" | "ResearchPosition" | "Thesis" | "Argument" | "Concept" | "Evidence" | "Outline" | "AuthorContext" | "Criticism" | "Assumption" | "Chronology" | "OpenQuestion" | "BookTopic" | "Term" | "ConceptRelation" | "Procedure" | "DecisionCriterion" | "NumericCriterion" | "ChapterIssue";
   stance: "author_claim" | "fact" | "harness_interpretation";
   section: string | null;
   reading?: string | null;

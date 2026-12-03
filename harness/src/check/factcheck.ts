@@ -2,8 +2,10 @@ import type { PublicWork } from '../../../site/src/public-types.ts';
 import { readJson } from '../nkg/io.ts';
 import { readClaims, readSources, readRawText } from '../research/researchIo.ts';
 import { defaultTargets, FACTCHECK_FILE, type FactCheck, type FactCheckFile } from '../research/factcheck.ts';
-/** Dormant pending Ren’s decision; retained for A21 reuse, disconnected from conform. */
+import { paperProfile } from "../paper/profile.ts";
+/** Paper-only integrity helper; disconnected from conform. Semantic review is advisory. */
 export function checkFactChecks(workDir:string,pw:PublicWork):string[] {
+  if(!paperProfile(workDir)?.factcheck)return [];
   const report=readJson<FactCheckFile|null>(workDir,FACTCHECK_FILE,null);
   const nkg=readJson<{fact_checks?:FactCheck[]}>(workDir,'nkg/nkg.json',{});
   const expected=defaultTargets(readClaims(workDir)).filter(t=>!report?.excluded.includes(t.claim_id));

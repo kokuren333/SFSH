@@ -342,6 +342,7 @@ export interface PublicBook {
   pages:{module:string;slug:string;label:string;blocks:TextBlock[]}[];
 }
 export interface PublicWork {
+  paper?: { doi:string|null; arxiv_id:string|null; journal:string|null; source_ids:string[] };
   tts_kana?: KanaPlayback;
   book?: PublicBook;
   schema: "sfsh-public/1";

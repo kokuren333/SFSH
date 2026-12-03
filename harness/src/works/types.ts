@@ -37,6 +37,7 @@ export interface Work {
   title_reading_basis: "source" | "estimated";
   title_status: "confirmed" | "provisional";
   title_source_ids: string[];
+  paper?: import("../paper/profile.ts").PaperIdentity;
   // Legacy specialist metadata is accepted for stored Restricted works, without routing.
   specialist?: { field: string; source_ids: string[] };
   kind_basis?: { reason: string; source_ids: string[] };

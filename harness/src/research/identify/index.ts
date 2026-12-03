@@ -7,6 +7,7 @@
  * creates source cards, evidence quotes are verified verbatim against saved text, and the resolution /
  * confirmed-vs-provisional rules are deterministic code (C-7, §1.3).
  */
+import { identifyPaper, paperInput } from "../../paper/profile.ts";
 import fs from "node:fs";
 import path from "node:path";
 import { isoLocal } from "../../model/callLog.ts";
@@ -211,7 +212,7 @@ async function research(
   } else {
     const res = await luna.call({
       task: "s0.identify.search",
-      prompt: buildSearchPrompt(input.workQuery, input.mediumHint, searchCap, IDENTIFY_BUDGET.fetches, input.installment ?? null),
+      prompt: buildSearchPrompt(input.workQuery, input.mediumHint, searchCap, IDENTIFY_BUDGET.fetches, input.installment ?? null) + (paperInput(input.workQuery,input.mediumHint) ? "\n入力は論文のDOI/URL/arXiv識別子または論文名。識別子を直接検索し掲載誌・著者・要旨・正式題名を確認。要旨・正規OA全文は一次ソースとしてよい。" : ""),
       schema: SEARCH_SCHEMA,
       tools: "web_search",
       jobId: input.jobId,
@@ -311,7 +312,7 @@ async function research(
       })),
       input.installment ?? null,
     );
-    const res = await luna.call({ task: "s0.identify.extract", prompt, schema: EXTRACT_SCHEMA, tools: "none", jobId: input.jobId });
+    const res = await luna.call({ task: "s0.identify.extract", prompt: prompt + (paperInput(input.workQuery,input.mediumHint) ? "\n論文はmedium=other、kind=nonfiction。DOI・誌名・著者・要旨が同定材料。specialist_field=null。" : ""), schema: EXTRACT_SCHEMA, tools: "none", jobId: input.jobId });
     modelCalls++;
     const out = res.output as ExtractOutput;
     // d. code decides
@@ -442,6 +443,8 @@ function resolveCandidate(r: ResolveContext): IdentifyResult {
   const aliasOutcome = recordInputAlias(work, key, [...allSources.values()], input.jobId, now);
   if (cand.medium === "book") work.medium = "book";
   work.kind = cand.kind;
+  const paper = identifyPaper(input.workQuery,input.mediumHint,cand,[...loaded.values()].filter(s=>keep.has(s.card.source_id)).map(s=>({card:s.card,text:s.text.orig})));
+  if (paper) { work.paper=paper; work.kind="nonfiction"; work.genres=[...new Set([...work.genres,"paper"])]; }
   work.kind_basis = { reason: cand.kind_reason ?? "", source_ids: [...new Set((cand.kind_evidence ?? []).map(e => e.source_id))] };
   work.history.push({ at:now, event:"kind_identified", job_id:input.jobId, detail:JSON.stringify(work.kind_basis) + ` kind=${work.kind}` });
   log(`S0 kind=${work.kind}: ${work.kind_basis.reason} sources=${work.kind_basis.source_ids.join(",")}`);

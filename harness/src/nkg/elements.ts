@@ -1,3 +1,4 @@
+import { PAPER_MENU } from "../paper/menu.ts";
 import { BOOK_MENU } from "./bookMenu.ts";
 /**
  * Model-facing element shapes for S2 authoring (WP-1.5).
@@ -29,6 +30,7 @@ const sArr = { type: "array", items: { type: "string" } };
 const en = (...v: string[]) => ({ type: "string", enum: v });
 
 export const SPECS = {
+  ...Object.fromEntries(PAPER_MENU.map((m,i) => [m.type, {kind:m.type, edge:false, key:m.type.toLowerCase(), module:m.module, idPrefix:`pp${i+1}_`, fields:{stance:en("author_claim","fact","harness_interpretation"),section:ns}, guide:m.guide+"。単一論文の結果・結論はauthor_claim。数値は換算・丸め禁止。要約は自分の言葉で、claim_refsに根拠を指定。"}])),
   ...Object.fromEntries([...BOOK_MENU, { module: "B11", type: "BookTopic", label: "追加の視点", slug: "additional", guide: "作品理解に効く追加の視点。必要な場合だけ採用" }].map((m,i) => [m.type, { kind: m.type, edge: false, key: m.type.toLowerCase(), module: m.module, idPrefix: `bk${i+1}_`, fields: { stance: en("author_claim", "fact", "harness_interpretation"), section: ns }, guide: m.guide + "。stance: 著者の主張/出典で確認できる事実/ハーネスの解釈を必ず区別。著者が使う事例を事実の証明にしない。sectionは出典で確認できた部・章・節または論点名。原文引用なし。" }])),
   ArgumentLink: { kind: "ArgumentLink", edge: true, key: "argument_links", module: "B02", idPrefix: "bal", fields: { relation: s }, guide: "論拠→主張、事例→論拠、反例→主張。relation は supports/qualifies/challenges 等を日本語で簡潔に。論証のリンクを必ず作る。ハーネスが導く関係はsfsh_analysis" },
   ConceptLink: { kind: "ConceptLink", edge: true, key: "concept_links", module: "B03", idPrefix: "bcl", fields: { relation: s }, guide: "概念→概念の定義的・対立的・依存関係。リンクで概念マップにする" },

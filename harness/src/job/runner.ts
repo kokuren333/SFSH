@@ -1,3 +1,5 @@
+import { paperProfile } from "../paper/profile.ts";
+import { runFactcheck } from "../research/factcheck.ts";
 import { startKana } from "../kana/background.ts";
 import { writeBookPages } from "../gen/book.ts";
 import { parseRange } from "../queue/range.ts";
@@ -34,7 +36,7 @@ import { renameSyncRetry } from "../util/fsRetry.ts";
  * driven by `sfsh job run|resume` and its state lives in logs/jobs/<job_id>.state.json.
  */
 
-export const STAGES = [
+const LEGACY_STAGES = [
   "identify",
   // AMENDMENT 12: plot frame first (event-granular synopsis sources), then the analysis frame
   "search_plot",
@@ -63,7 +65,10 @@ export const STAGES = [
   // AMENDMENT 15: requirement conformance (shape only) + repair loop; enforce shortfalls → "built, publish held"
   "conform",
 ] as const;
-export type StageName = (typeof STAGES)[number];
+export const STAGES: readonly StageName[] = LEGACY_STAGES;
+export const PIPELINE_STAGES = STAGES.flatMap(s => s === "review_r1" ? [s, "factcheck" as const] : [s]);
+export type StageName = (typeof LEGACY_STAGES)[number] | "factcheck";
+export const stagesFor = (st: JobState): readonly StageName[] => st.stages.factcheck ? PIPELINE_STAGES : STAGES;
 
 /** 4.4: automatic retry up to 2 times per stage, then failed. */
 export const MAX_ATTEMPTS = 3;
@@ -331,6 +336,8 @@ function defaultStage(name: Exclude<StageName, "identify">, st: JobState, overri
         const work = workBrief(ctx.workDir);
         return reviewClaims(ctx, { maxRounds: 2, workTitle: work.title, work });
       };
+    case "factcheck":
+      return ctx => runFactcheck(ctx, {searches:3, fetches:5, sourceHints:paperProfile(ctx.workDir)?.source_hints});
     case "followup":
       return (ctx) => coverageFollowUp(ctx, { work: workBrief(ctx.workDir, ctx.range) });
     case "gapfill":
@@ -495,7 +502,8 @@ export async function runJob(st: JobState, deps: RunnerDeps): Promise<JobState> 
   writeState(deps.jobsDir, st, now());
   log(`run start pid=${process.pid} state=${st.state}`);
 
-  for (const name of STAGES) {
+  for (const name of PIPELINE_STAGES) {
+    if (name === "factcheck" && (!st.work_id || !paperProfile(path.join(deps.worksDir, st.work_id))?.factcheck)) { delete (st.stages as Partial<typeof st.stages>).factcheck; continue; }
     st.stages[name] ??= { status: "pending", attempts: 0, started_at: null, finished_at: null, duration_ms: null, metrics: {}, warnings: [], error: null };
     const rec = st.stages[name];
     if (rec.status === "done") continue;

@@ -23,6 +23,7 @@
     "comedy":          { "add": ["M11"], "weights": { "M01": 0.1 }, "hints": {} },
     "slice_of_life":   { "add": ["M11"], "weights": { "M07": 0.1 }, "hints": {} },
     "sports":          { "add": ["M11"], "weights": { "M07": 0.2 }, "hints": {} },
-    "war":             { "add": ["M08"], "weights": { "M01": 0.2, "M12": 0.2 }, "hints": { "faction_emphasis": true } }
+    "war":             { "add": ["M08"], "weights": { "M01": 0.2, "M12": 0.2 }, "hints": { "faction_emphasis": true } },
+    "paper": {"add": [], "weights": {}, "hints": {}, "paper_modules": ["P01", "P02", "P03", "P04", "P05", "P06", "P07", "P08"], "factcheck": true, "source_hints": ["要旨と正規のOA全文を一次ソースとして読む。本文・図表は転載しない。有料壁は回避せずgapに記録", "医学: 学会ガイドライン→引用一次研究→国際ガイドライン、PMDA・添付文書。優先順位であり必須条件ではない", "新規性・先行研究・後続研究・追試・批判を出典つきで調べる"]}
   }
 }

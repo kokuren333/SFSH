@@ -1,3 +1,5 @@
+import { isPaper } from "../paper/profile.ts";
+import { selectPaperModules } from "../paper/selection.ts";
 import { BOOK_MENU } from "./bookMenu.ts";
 import { selectBookModules } from "./bookSelection.ts";
 /**
@@ -101,9 +103,10 @@ export function expandProfiles(genres: string[], profiles: GenreProfiles): Modul
   return { enabled: sortModules([...enabled]), weights, hints, origin };
 }
 
-export function countClaimsByModule(claims: Claim[]): Record<string, number> {
+/** Keep non-paper job metrics unchanged when adding paper modules. */
+export function countClaimsByModule(claims: Claim[], modules: readonly ModuleId[] = MODULE_IDS.filter(m => !m.startsWith("P"))): Record<string, number> {
   const out: Record<string, number> = {};
-  for (const m of MODULE_IDS) out[m] = 0;
+  for (const m of modules) out[m] = 0;
   for (const c of claims) for (const a of new Set(c.aspects ?? [])) if (a in out) out[a] += 1;
   return out;
 }
@@ -118,6 +121,7 @@ export function readWorkTitle(workDir: string, fallback: string): string {
 
 /** Stage function: S2 modules. Idempotent (overwrites nkg/module_selection.json). */
 export async function selectModules(ctx: StageContext): Promise<StageResult> {
+  if (isPaper(ctx.workDir)) return selectPaperModules(ctx);
   const kind = readJson<{kind?:string}>(ctx.workDir,"work.json",{}).kind;
   if (kind === "nonfiction") return selectBookModules(ctx);
   const vocab = loadGenreVocabulary();

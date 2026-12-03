@@ -1,4 +1,5 @@
 import { mathText } from './math.ts';
+import { paperWorkBody } from "./paper.ts";
 import { kindLabel, bookWorkBody, bookNav, bookSummary } from "./book.ts";
 import { sourceCards, sourceFooter } from './sources.ts';
 import { ttsHost, ttsSource } from './tts-host.ts';
@@ -260,6 +261,7 @@ function synopsisSection(work: PublicWork, tokens: DesignTokens): Raw | null {
   return html`<section class="synopsis" aria-labelledby="synopsis-h"><h2 id="synopsis-h">あらすじ（全編・ネタバレ）</h2><p class="synopsis-warning" role="note"><strong>ネタバレ注意:</strong> このあらすじは物語の冒頭から結末までを明かします。調査で確認できた出来事の範囲で構成しています。<a href="#after-synopsis">あらすじを飛ばす</a></p>${s.intro.length ? html`<div class="synopsis-intro">${s.intro.map(para)}</div>` : null}${toc}${s.chapters.map(chapter)}<div class="evidence-grade" data-tts-say="${ttsSay(eps, tokens)}">${eps.map(ep => badge(ep, tokens))}<span class="evidence-grade__text">${grade ? html`根拠要素の信頼度: ${grade}` : html`信頼度: 未付与`}</span></div></section>`;
 }
 export function workBody(work: PublicWork, index: SiteInputIndex, tokens: DesignTokens): Raw {
+  if (work.paper) return paperWorkBody(work);
   if (work.work.kind === "nonfiction") return bookWorkBody(work);
   const w = work.work;
   const essence = ESSENCE.filter(k => hasSubpage(work, k));

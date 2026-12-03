@@ -35,5 +35,12 @@
   { "pattern": "5ch.io", "tier": "T5", "license": null, "note": "Anonymous forum" },
   { "pattern": "x.com", "tier": "T5", "license": null, "note": "Social media" },
   { "pattern": "twitter.com", "tier": "T5", "license": null, "note": "Social media" },
-  { "pattern": "reddit.com", "tier": "T5", "license": null, "note": "Forum" }
+  { "pattern": "reddit.com", "tier": "T5", "license": null, "note": "Forum" },
+  {"pattern": "pubmed.ncbi.nlm.nih.gov", "tier": "T1", "license": null, "note": "Primary paper abstracts; indexing is not independent replication"},
+  {"pattern": "pmc.ncbi.nlm.nih.gov", "tier": "T1", "license": null, "note": "OA primary papers"},
+  {"pattern": "arxiv.org", "tier": "T1", "license": null, "note": "Primary preprints; peer review not implied"},
+  {"pattern": "journals.plos.org", "tier": "T1", "license": null, "note": "Primary OA papers"},
+  {"pattern": "nejm.org", "tier": "T1", "license": null, "note": "Primary articles and abstracts"},
+  {"pattern": "nice.org.uk", "tier": "T1", "license": null, "note": "Clinical guidelines"},
+  {"pattern": "jstage.jst.go.jp", "tier": "T1", "license": null, "note": "Primary journal articles"}
 ]

@@ -131,6 +131,7 @@ export function composePublicWork(
 
   const pw: PublicWork = {
     schema: "sfsh-public/1",
+    ...(projection.paper ? {paper:structuredClone(projection.paper)} : {}),
     ...(projection.book ? { book: structuredClone(projection.book) } : {}),
     work: { ...projection.work },
     phases: projection.phases,

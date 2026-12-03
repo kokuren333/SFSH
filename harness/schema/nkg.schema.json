@@ -162,6 +162,14 @@
         "B09",
         "B10",
         "B11",
+        "P01",
+        "P02",
+        "P03",
+        "P04",
+        "P05",
+        "P06",
+        "P07",
+        "P08",
         "B12",
         "B13",
         "B14",
@@ -195,6 +203,14 @@
         "B09",
         "B10",
         "B11",
+        "P01",
+        "P02",
+        "P03",
+        "P04",
+        "P05",
+        "P06",
+        "P07",
+        "P08",
         "B12",
         "B13",
         "B14",
@@ -706,6 +722,462 @@
             "insufficient_sources",
             "conflicting_sources",
             "out_of_coverage"
+          ]
+        }
+      }
+    },
+    "node_ResearchDesign": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type",
+        "module",
+        "label",
+        "based_on",
+        "meta",
+        "stance",
+        "section"
+      ],
+      "properties": {
+        "type": {
+          "const": "ResearchDesign"
+        },
+        "id": {
+          "$ref": "#/definitions/id"
+        },
+        "module": {
+          "$ref": "#/definitions/node_module"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "summary": {
+          "type": "string"
+        },
+        "analysis": {
+          "type": "string"
+        },
+        "based_on": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/id"
+          }
+        },
+        "meta": {
+          "$ref": "#/definitions/meta"
+        },
+        "stance": {
+          "enum": [
+            "author_claim",
+            "fact",
+            "harness_interpretation"
+          ]
+        },
+        "section": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "node_Participants": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type",
+        "module",
+        "label",
+        "based_on",
+        "meta",
+        "stance",
+        "section"
+      ],
+      "properties": {
+        "type": {
+          "const": "Participants"
+        },
+        "id": {
+          "$ref": "#/definitions/id"
+        },
+        "module": {
+          "$ref": "#/definitions/node_module"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "summary": {
+          "type": "string"
+        },
+        "analysis": {
+          "type": "string"
+        },
+        "based_on": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/id"
+          }
+        },
+        "meta": {
+          "$ref": "#/definitions/meta"
+        },
+        "stance": {
+          "enum": [
+            "author_claim",
+            "fact",
+            "harness_interpretation"
+          ]
+        },
+        "section": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "node_PaperResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type",
+        "module",
+        "label",
+        "based_on",
+        "meta",
+        "stance",
+        "section"
+      ],
+      "properties": {
+        "type": {
+          "const": "PaperResult"
+        },
+        "id": {
+          "$ref": "#/definitions/id"
+        },
+        "module": {
+          "$ref": "#/definitions/node_module"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "summary": {
+          "type": "string"
+        },
+        "analysis": {
+          "type": "string"
+        },
+        "based_on": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/id"
+          }
+        },
+        "meta": {
+          "$ref": "#/definitions/meta"
+        },
+        "stance": {
+          "enum": [
+            "author_claim",
+            "fact",
+            "harness_interpretation"
+          ]
+        },
+        "section": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "node_Statistics": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type",
+        "module",
+        "label",
+        "based_on",
+        "meta",
+        "stance",
+        "section"
+      ],
+      "properties": {
+        "type": {
+          "const": "Statistics"
+        },
+        "id": {
+          "$ref": "#/definitions/id"
+        },
+        "module": {
+          "$ref": "#/definitions/node_module"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "summary": {
+          "type": "string"
+        },
+        "analysis": {
+          "type": "string"
+        },
+        "based_on": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/id"
+          }
+        },
+        "meta": {
+          "$ref": "#/definitions/meta"
+        },
+        "stance": {
+          "enum": [
+            "author_claim",
+            "fact",
+            "harness_interpretation"
+          ]
+        },
+        "section": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "node_PaperLimit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type",
+        "module",
+        "label",
+        "based_on",
+        "meta",
+        "stance",
+        "section"
+      ],
+      "properties": {
+        "type": {
+          "const": "PaperLimit"
+        },
+        "id": {
+          "$ref": "#/definitions/id"
+        },
+        "module": {
+          "$ref": "#/definitions/node_module"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "summary": {
+          "type": "string"
+        },
+        "analysis": {
+          "type": "string"
+        },
+        "based_on": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/id"
+          }
+        },
+        "meta": {
+          "$ref": "#/definitions/meta"
+        },
+        "stance": {
+          "enum": [
+            "author_claim",
+            "fact",
+            "harness_interpretation"
+          ]
+        },
+        "section": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "node_AuthorConclusion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type",
+        "module",
+        "label",
+        "based_on",
+        "meta",
+        "stance",
+        "section"
+      ],
+      "properties": {
+        "type": {
+          "const": "AuthorConclusion"
+        },
+        "id": {
+          "$ref": "#/definitions/id"
+        },
+        "module": {
+          "$ref": "#/definitions/node_module"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "summary": {
+          "type": "string"
+        },
+        "analysis": {
+          "type": "string"
+        },
+        "based_on": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/id"
+          }
+        },
+        "meta": {
+          "$ref": "#/definitions/meta"
+        },
+        "stance": {
+          "enum": [
+            "author_claim",
+            "fact",
+            "harness_interpretation"
+          ]
+        },
+        "section": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "node_IMRaDIssue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type",
+        "module",
+        "label",
+        "based_on",
+        "meta",
+        "stance",
+        "section"
+      ],
+      "properties": {
+        "type": {
+          "const": "IMRaDIssue"
+        },
+        "id": {
+          "$ref": "#/definitions/id"
+        },
+        "module": {
+          "$ref": "#/definitions/node_module"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "summary": {
+          "type": "string"
+        },
+        "analysis": {
+          "type": "string"
+        },
+        "based_on": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/id"
+          }
+        },
+        "meta": {
+          "$ref": "#/definitions/meta"
+        },
+        "stance": {
+          "enum": [
+            "author_claim",
+            "fact",
+            "harness_interpretation"
+          ]
+        },
+        "section": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "node_ResearchPosition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type",
+        "module",
+        "label",
+        "based_on",
+        "meta",
+        "stance",
+        "section"
+      ],
+      "properties": {
+        "type": {
+          "const": "ResearchPosition"
+        },
+        "id": {
+          "$ref": "#/definitions/id"
+        },
+        "module": {
+          "$ref": "#/definitions/node_module"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "summary": {
+          "type": "string"
+        },
+        "analysis": {
+          "type": "string"
+        },
+        "based_on": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/id"
+          }
+        },
+        "meta": {
+          "$ref": "#/definitions/meta"
+        },
+        "stance": {
+          "enum": [
+            "author_claim",
+            "fact",
+            "harness_interpretation"
+          ]
+        },
+        "section": {
+          "type": [
+            "string",
+            "null"
           ]
         }
       }
@@ -3081,6 +3553,14 @@
       "properties": {
         "type": {
           "enum": [
+            "ResearchDesign",
+            "Participants",
+            "PaperResult",
+            "Statistics",
+            "PaperLimit",
+            "AuthorConclusion",
+            "IMRaDIssue",
+            "ResearchPosition",
             "Thesis",
             "Argument",
             "Concept",
@@ -3121,6 +3601,30 @@
         "propertyName": "type"
       },
       "oneOf": [
+        {
+          "$ref": "#/definitions/node_ResearchDesign"
+        },
+        {
+          "$ref": "#/definitions/node_Participants"
+        },
+        {
+          "$ref": "#/definitions/node_PaperResult"
+        },
+        {
+          "$ref": "#/definitions/node_Statistics"
+        },
+        {
+          "$ref": "#/definitions/node_PaperLimit"
+        },
+        {
+          "$ref": "#/definitions/node_AuthorConclusion"
+        },
+        {
+          "$ref": "#/definitions/node_IMRaDIssue"
+        },
+        {
+          "$ref": "#/definitions/node_ResearchPosition"
+        },
         {
           "$ref": "#/definitions/node_Thesis"
         },

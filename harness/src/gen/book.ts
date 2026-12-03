@@ -9,6 +9,7 @@
  * the stance label of a section carries the division (CW-2); the critic of a criticism is kept (S-4 の 5, CW-3).
  * `style` findings (writing suggestions) go through the revise round trip but are advisory only (G-1).
  */
+import { paperPagePrompts } from "../paper/prompts.ts";
 import type { StageContext, StageResult } from '../job/context.ts';
 import type { PublicBookNode, PublicWork } from '../../../site/src/public-types.ts';
 import { readJson, writeJson } from '../nkg/io.ts';
@@ -45,6 +46,7 @@ export interface BookPagePrompts {
  * `pages` = the page list of the work (B00 + the menu) so that each page knows what the others cover.
  */
 export function bookPagePrompts(pw:PublicWork,p:BookMenuPage,pages:BookMenuPage[],nodes:PublicBookNode[],links:unknown[]):BookPagePrompts{
+  if(pw.paper) return paperPagePrompts(pw,p,nodes);
   const fiction=pw.work.kind==='fiction';
   const mode=fiction?'物語を理解するための追加分析ページ。作品の出来事とハーネスの解釈を区別し、人物についての分析は根拠のあるものだけを書く。':'非物語書籍。あらすじ/結末/登場人物として扱わない。';
   const subject=fiction?'作品の出来事・人物・設定・論点':'本の主張・論証・概念';
