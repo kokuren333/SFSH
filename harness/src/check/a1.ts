@@ -27,6 +27,7 @@ export function buildAllowlist(pw: PublicWork, work: Partial<Work> | null, nkg: 
     pw.work.title_original,
     ...pw.work.aliases_display,
     ...pw.work.creators.map((c) => c.name),
+    ...[...(pw.paper?.citation_graph?.backward??[]),...(pw.paper?.citation_graph?.forward??[])].flatMap(p=>[p.title,...p.authors]),
     ...pw.viz.relations.characters.map((c) => c.label),
     ...pw.viz.relations.factions.map((f) => f.label),
     work?.title,

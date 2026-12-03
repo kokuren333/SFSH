@@ -14,7 +14,8 @@ export type Tier = "T1" | "T2" | "T3" | "T4" | "T5";
 /** Where a candidate URL came from. Anything else is not a candidate (§1.3-1). */
 export type CandidateOrigin =
   | { kind: "search_event"; callId: string; itemId: string; query: string | null }
-  | { kind: "instruction"; note: string };
+  | { kind: "instruction"; note: string }
+  | { kind: "citation_api"; requestId: string };
 
 export interface Candidate {
   url: string;

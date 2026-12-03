@@ -195,6 +195,7 @@ const toolsFor = (m: ModelName) => (m === "luna" ? ({ tools: "none" } as const) 
 
 function hintsFor(inp: S2Inputs, layer: "fact" | "interp", repair?: RepairHints): string[] {
   const h: string[] = [];
+  if ([...inp.enabled].some(m => m.startsWith("P"))) h.push("論文のIMRaD論点を扱う。単一論文の結果・結論はauthor_claim、数値は換算・丸めなし。引用グラフは支持の証明ではない。不足はgapに残す。章番号を作らない。");
   if ([...inp.enabled].some(m => m.startsWith("B"))) h.push("A17: 非物語はBKG。人物・結末の物語へ変換しない。著者の主張を客観的事実と混同しない。主張/事実/ハーネス解釈はstanceで分離。harness_interpretationはsfsh_analysisとbased_on必須。予測は予測として記す。章立ては論理の流れ。根拠のない章番号は作らない。");
   // AMENDMENT 15: conformance repair — counts / presence only (what is missing), never an angle or a reading (P-1)
   if (layer === "fact" && repair?.fact) {
@@ -727,7 +728,7 @@ export async function assembleNkg(ctx: StageContext): Promise<StageResult> {
   // gaps: insufficient modules from selection + enabled modules that ended up empty
   const gaps: Gap[] = [...(inp.ms.gaps ?? [])];
   const has = (m: string) => (m === "M04" ? fin.nodes.some((n) => n.type === "Event" && n.disclosure_phase !== null) : fin.nodes.some((n) => n.module === m));
-  for (const m of [...FACT_MODULES, ...INTERP_MODULES].sort()) {
+  for (const m of [...FACT_MODULES, ...INTERP_MODULES, ...(isPaper(ctx.workDir)?PAPER_MENU.map(m=>m.module):[])].sort()) {
     if (!inp.enabled.has(m) || has(m)) continue;
     const layerMissing = FACT_MODULES.includes(m) ? !fact : !interp;
     gaps.push({ module: m, what: layerMissing ? "層が未生成" : "採用できる要素が無かった（根拠不足で棄却または未生成）", reason: "insufficient_sources" });

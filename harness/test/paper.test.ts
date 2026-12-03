@@ -11,6 +11,7 @@ import { makeFixtureWork,fixtureContext } from '../src/nkg/testWork.ts';
 import { fakePort,fixtureNkg,fixtureMeta } from '../src/nkg/testFixtures.ts';
 import { validateNkg } from '../src/nkg/validate.ts';
 import { buildProjection } from '../src/gen/project.ts';
+import {checkPublicWork,forbiddenContent} from '../src/gen/check.ts';
 import { bookPagePrompts } from '../src/gen/book.ts';
 import { paperWorkBody } from '../../site/src/paper.ts';
 import type {SourceCard} from '../src/research/types.ts';
@@ -36,7 +37,7 @@ test('A21 P1: paper NKG projects independent modules and top reading retains exa
  nkg.work.module_selection=PAPER_MENU.map(m=>({module:m.module,enabled:true,weight:1,reason:'論文'}));
  const validation=validateNkg(nkg);assert.equal(validation.ok,true,validation.errors.join('\n'));
  const {projection:pw}=buildProjection({nkg,validation,cards:[],work:{paper:identity},tags:[],genreVocab:[]});
- assert.equal(pw.book?.nodes.length,8);assert.equal(pw.paper?.doi,identity.doi);
+ assert.deepEqual(checkPublicWork(pw),[]);assert.deepEqual(forbiddenContent(pw),[]);assert.equal(pw.book?.nodes.length,8);assert.equal(pw.paper?.doi,identity.doi);
  const summary={module:'B00',slug:'summary',label:'要旨'};const pr=bookPagePrompts(pw,summary,[summary,...pw.book!.pages],pw.book!.nodes,[]);
  for(const q of PAPER_QUESTIONS)assert.ok(pr.write.includes(q));assert.match(pr.write,/換算・丸め/);
  pw.book!.pages.push({...summary,blocks:PAPER_QUESTIONS.map((heading,i)=>({id:'b'+i,heading,paragraphs:['n=12、p=0.0100、95% CI 1.20–2.30'],stance:'author_claim',based_on:['a_p03'],spoiler:'none',epistemic:'canon'}))});
@@ -73,4 +74,37 @@ test('A21 P1: old and main parsers actually read extended profile and source tie
  }
 
  }
+});
+test('A21 paper stage chain: reviewed P drafts survive assembly with missing modules recorded as gaps',async()=>{
+ const {buildPhases,buildFactLayer,assembleNkg}=await import('../src/nkg/build.ts');
+ const {fillGroup,mNode}=await import('../src/nkg/testFixtures.ts');
+ const dir=temp();makeFixtureWork(dir);const w=readWorkFixture(dir);writeWorkFixture(dir,{...w,kind:'nonfiction',genres:[],paper:identity});
+ const luna=fakePort('luna',req=>fillGroup(req.schema,{researchdesign:[mNode({id:'design01',label:'比較実験',summary:'二群を比較して差を評価します。',section:'方法',stance:'author_claim',claim_refs:['c0002']})],paperresult:[mNode({id:'result01',label:'主要結果',summary:'n=12、p=0.0100。',section:'結果',stance:'author_claim',claim_refs:['c0002']})]}));
+ const ctx=fixtureContext(dir,luna,fakePort('haiku',()=>({findings:[]})));
+ await selectModules(ctx);await buildPhases(ctx);await buildFactLayer(ctx);await assembleNkg(ctx);
+ const nkg=JSON.parse(fs.readFileSync(path.join(dir,'nkg/nkg.json'),'utf8'));
+ assert.equal(validateNkg(nkg).ok,true);assert.equal(nkg.nodes.find((n:any)=>n.type==='PaperResult')?.meta.review,'agreed');assert.ok(nkg.gaps.some((g:any)=>g.module==='P02'));
+});
+function readWorkFixture(dir:string){return JSON.parse(fs.readFileSync(path.join(dir,'work.json'),'utf8'));}
+function writeWorkFixture(dir:string,w:unknown){fs.writeFileSync(path.join(dir,'work.json'),JSON.stringify(w));}
+test('A21 paper identity keeps DOI through claim extraction/review without changing ordinary book prompts',async()=>{
+ const {workIdentityText,workLine}=await import('../src/research/prompts/common.ts');
+ const base={title:'Title',medium:'other',creators:['A'],first_release:'2020'};
+ assert.match(workIdentityText({...base,paper:identity},'extract'),/10\.1234\/example/);
+ assert.match(workIdentityText({...base,paper:identity},'review'),/別論文/);
+ assert.match(workLine({...base,paper:identity}),/正規OA全文/);
+ assert.doesNotMatch(workIdentityText(base,'extract'),/論文識別子/);
+});
+test('A21 paper DOI handling preserves identifiers and does not classify monograph DOIs as papers',async()=>{
+ const {doiFrom}=await import('../src/paper/profile.ts');
+ assert.equal(doiFrom('https://doi.org/10.1234%2Fexample'),'10.1234/example');
+ assert.equal(doiFrom('(DOI: 10.1234/example)'),'10.1234/example');
+ const sources=[{card:{source_id:'s1',url:'https://publisher.example/book'} as SourceCard,text:'Book ISBN 123456 DOI: 10.1234/book'}];
+ assert.equal(identifyPaper('10.1234/book',null,{kind:'nonfiction',medium:'book'},sources),null);
+});
+test('A21 six-question reading reuses reviewed method detail if the model omits an overview answer, without new calls',async()=>{
+ const {completePaperQuestions}=await import('../src/paper/questions.ts');
+ const block={id:'method1',heading:'方法',paragraphs:['対象群を比較します。'],based_on:['method_node'],spoiler:'none' as const,epistemic:'canon' as const,stance:'author_claim' as const};
+ const pages=[{module:'B00',slug:'summary',label:'要旨',blocks:[]},{module:'P01',slug:'research-design',label:'研究デザイン',blocks:[block]}];
+ const fixed=completePaperQuestions(pages);const answer=fixed[0].blocks.find(b=>b.heading===PAPER_QUESTIONS[2]);assert.deepEqual(answer?.paragraphs,block.paragraphs);assert.deepEqual(answer?.based_on,block.based_on);assert.equal(pages[0].blocks.length,0);assert.deepEqual(completePaperQuestions(fixed),fixed);
 });

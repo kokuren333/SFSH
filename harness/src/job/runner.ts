@@ -1,4 +1,5 @@
-import { paperProfile } from "../paper/profile.ts";
+import { runCitationGraph } from "../paper/graph.ts";
+import { isPaper, paperProfile } from "../paper/profile.ts";
 import { runFactcheck } from "../research/factcheck.ts";
 import { startKana } from "../kana/background.ts";
 import { writeBookPages } from "../gen/book.ts";
@@ -260,6 +261,7 @@ function workBrief(workDir: string, range?: StageContext["range"]) {
     kind: w.kind,
     first_release: w.first_release_year != null ? String(w.first_release_year) : null,
     scope: scopeText(range),
+    ...(w.paper?{paper:w.paper}:{}),
   };
 }
 
@@ -313,7 +315,11 @@ const ROUND1_ASPECTS = ["bibliographic", "M01", "M03", "M02", "M06", "M07", "M10
 function defaultStage(name: Exclude<StageName, "identify">, st: JobState, overrides?: RunnerDeps["stageOverrides"]): (ctx: StageContext) => Promise<StageResult> {
   switch (name) {
     case "search_plot":
-      return (ctx) => runPlotSearch(ctx, { work: workBrief(ctx.workDir, ctx.range) });
+      return async (ctx) => {
+        const graph=isPaper(ctx.workDir)?await runCitationGraph(ctx):null;
+        const result=await runPlotSearch(ctx, { work: workBrief(ctx.workDir, ctx.range) });
+        return graph?{outputs:[...graph.outputs,...result.outputs],metrics:{...result.metrics,...Object.fromEntries(Object.entries(graph.metrics).map(([k,v])=>[`citation_${k}`,v]))},warnings:[...graph.warnings,...result.warnings]}:result;
+      };
     case "search_r1":
       return (ctx) =>
         runSearch(ctx, {

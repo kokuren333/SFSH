@@ -1,4 +1,6 @@
-import { BOOK_MENU, BOOK_TYPES } from "../nkg/bookMenu.ts";
+import { readJson } from "../nkg/io.ts";
+import { publicCitationGraph } from "../paper/graph.ts";
+import { ALL_BOOK_MENU as BOOK_MENU, BOOK_TYPES } from "../nkg/bookMenu.ts";
 import type { BookNode } from "../nkg/types.ts";
 /**
  * WP-2.2 public projection (REQUIREMENTS §2.6). Deterministic, no model calls.
@@ -74,6 +76,8 @@ export const AUDIENCE_ID = "audience";
 export const AUDIENCE_LABEL = "読者";
 
 export interface ProjectionInput {
+  reportedValues?: import("../../../site/src/public-types.ts").PaperReportedValue[];
+  citationGraph?: import("../../../site/src/public-types.ts").CitationGraph;
   nkg: Nkg;
   validation: { elements: Record<string, { public_eligible: boolean } | undefined> };
   cards: SourceCard[];
@@ -654,6 +658,8 @@ export function buildProjection(inp: ProjectionInput): { projection: PublicWork;
   };
 
   if (inp.work?.paper) pw.paper=structuredClone(inp.work.paper);
+  if(pw.paper && inp.citationGraph) pw.paper.citation_graph=inp.citationGraph;
+  if(pw.paper && inp.reportedValues) pw.paper.reported_values=inp.reportedValues;
   const bookNodes = pubNodes.filter(n=>BOOK_TYPES.includes(n.type as never)||n.type==="BookTopic") as BookNode[];
   if (bookNodes.length || nkg.work.kind === "nonfiction") {
     pw.book = {
@@ -767,6 +773,8 @@ export function buildProjection(inp: ProjectionInput): { projection: PublicWork;
   });
   pw.pages.quiz = quiz;
 
+  for (const value of pw.paper?.reported_values??[]) for(const id of value.source_refs) referenced.add(id);
+  for (const id of pw.paper?.citation_graph?.source_refs??[]) referenced.add(id);
   for (const id of pw.paper?.source_ids ?? []) referenced.add(id);
   for (const f of nkg.fact_checks ?? []) for (const id of [...f.book_source_ids,...f.external_source_ids]) referenced.add(id);
   // ---- sources: only those referenced by included elements, card order ----
@@ -796,6 +804,7 @@ export function buildProjection(inp: ProjectionInput): { projection: PublicWork;
     gaps.push({ module: g.module, aspect_label: ASPECT_LABELS[g.module] ?? ASPECT_LABELS.extra, reason: g.reason });
   }
   pw.gaps = gaps;
+  if(pw.paper && inp.reportedValues?.length===0) pw.gaps.push({module:"P03",aspect_label:"主要な結果の数値",reason:"insufficient_sources"});
 
   // ---- header ----
   const work = inp.work ?? {};
@@ -888,6 +897,8 @@ export async function projectPublic(ctx: StageContext): Promise<StageResult> {
     validation,
     cards: readSourceCards(ctx.workDir),
     work: readWorkOrNull(ctx.workDir),
+    citationGraph: publicCitationGraph(ctx.workDir),
+    reportedValues: readJson<{values:import("../../../site/src/public-types.ts").PaperReportedValue[]}>(ctx.workDir,"research/paper_reported_values.json",{values:[]}).values,
     tags: readFinalTags(ctx.workDir),
     genreVocab: loadGenreVocab(),
   });

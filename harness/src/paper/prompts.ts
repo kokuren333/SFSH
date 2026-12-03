@@ -13,7 +13,7 @@ export function paperPagePrompts(pw:PublicWork,p:BookMenuPage,nodes:PublicBookNo
  p.module==='B00'?`トップページだけで位置づけ・新規性・方法・結果・限界まで理解できる章立ての読み物を書く。blocksは次の6問の順、headingは各問いとする: ${PAPER_QUESTIONS.join('／')}。資料が届かない問いは不足を明示し推測しない。`:`「${p.label}」の内容を説明する。他の項目の長い再要約を避ける。IMRaD論点マップは背景・目的・方法・結果・考察・限界の問いと答えをsectionに沿って示す。`,
  '引用関係だけで受容/支持を断定しない。次に読む論文は確認済みの前後関係から推薦し継承・対立・追試等の理由を添える。',
  ].join('\n');
- const material=JSON.stringify({title:pw.work.title,nodes,fact_checks:pw.book?.fact_checks});
+ const material=JSON.stringify({title:pw.work.title,nodes,reported_values:pw.paper?.reported_values,citation_graph:pw.paper?.citation_graph,fact_checks:pw.book?.fact_checks});
  const values={sentenceEnding:'です・ます調',language:'日本語',lengthTarget:p.module==='B00'?'6問それぞれの答えを通読できる分量。資料不足は補わない':'必要な論点を説明する分量。目安は停止条件ではない'};
  const task=`論文「${pw.work.title}」の「${p.label}」を書く。素材は出典つきの自作要約です。\n${material}`;
  return {fiction:false,writeFragment,reviewFragment,writeStamp:writingStamp(writeFragment),reviewStamp:writingStamp(reviewFragment),rules,

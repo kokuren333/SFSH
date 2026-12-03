@@ -9,6 +9,7 @@
  * the stance label of a section carries the division (CW-2); the critic of a criticism is kept (S-4 の 5, CW-3).
  * `style` findings (writing suggestions) go through the revise round trip but are advisory only (G-1).
  */
+import { completePaperQuestions } from "../paper/questions.ts";
 import { paperPagePrompts } from "../paper/prompts.ts";
 import type { StageContext, StageResult } from '../job/context.ts';
 import type { PublicBookNode, PublicWork } from '../../../site/src/public-types.ts';
@@ -195,7 +196,8 @@ export async function writeBookPages(ctx:StageContext,opts:{slugs?:string[];writ
     });
     return {...p,blocks:valid};
   });
-  const all=opts.slugs?readJson<NonNullable<PublicWork["book"]>["pages"]>(ctx.workDir,"gen/book_pages.json",[]).map(p=>written.find(n=>n.slug===p.slug)??p):written;
+  let all=opts.slugs?readJson<NonNullable<PublicWork["book"]>["pages"]>(ctx.workDir,"gen/book_pages.json",[]).map(p=>written.find(n=>n.slug===p.slug)??p):written;
+  if(pw.paper) all=completePaperQuestions(all);
   const priorFile=opts.slugs?readJson<{rounds?:{page:string;findings?:RawFinding[]}[];advisory?:{page:string}[]}>(ctx.workDir,"gen/reviews/book.json",{rounds:[]}):{rounds:[],advisory:[]};
   const prior=(priorFile.rounds??[]).filter(r=>!opts.slugs!.includes(r.page));
   const priorAdvisory=(priorFile.advisory??[]).filter(a=>!opts.slugs!.includes(a.page));

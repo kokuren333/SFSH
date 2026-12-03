@@ -212,7 +212,7 @@ async function research(
   } else {
     const res = await luna.call({
       task: "s0.identify.search",
-      prompt: buildSearchPrompt(input.workQuery, input.mediumHint, searchCap, IDENTIFY_BUDGET.fetches, input.installment ?? null) + (paperInput(input.workQuery,input.mediumHint) ? "\n入力は論文のDOI/URL/arXiv識別子または論文名。識別子を直接検索し掲載誌・著者・要旨・正式題名を確認。要旨・正規OA全文は一次ソースとしてよい。" : ""),
+      prompt: buildSearchPrompt(input.workQuery, input.mediumHint, searchCap, IDENTIFY_BUDGET.fetches, input.installment ?? null) + (paperInput(input.workQuery,input.mediumHint) ? "\n入力は論文のDOI/URL/arXiv識別子または論文名。識別子を直接検索し掲載誌・著者・要旨・正式題名を確認。要旨・正規OA全文は一次ソースとしてよい。PubMedとEurope PMCの要旨・書誌ページを優先し、出版社全文だけに依存しない。取得制限に備え検索結果から独立した書誌候補を5〜8件選ぶ。" : ""),
       schema: SEARCH_SCHEMA,
       tools: "web_search",
       jobId: input.jobId,
@@ -312,7 +312,7 @@ async function research(
       })),
       input.installment ?? null,
     );
-    const res = await luna.call({ task: "s0.identify.extract", prompt: prompt + (paperInput(input.workQuery,input.mediumHint) ? "\n論文はmedium=other、kind=nonfiction。DOI・誌名・著者・要旨が同定材料。specialist_field=null。" : ""), schema: EXTRACT_SCHEMA, tools: "none", jobId: input.jobId });
+    const res = await luna.call({ task: "s0.identify.extract", prompt: prompt + (paperInput(input.workQuery,input.mediumHint) ? "\n論文はmedium=other、kind=nonfiction。DOI・誌名・著者・要旨が同定材料。" : ""), schema: EXTRACT_SCHEMA, tools: "none", jobId: input.jobId });
     modelCalls++;
     const out = res.output as ExtractOutput;
     // d. code decides

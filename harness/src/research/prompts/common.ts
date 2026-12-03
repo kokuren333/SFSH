@@ -25,6 +25,7 @@ export const ASPECT_GUIDE = [
 ].join("\n");
 
 export interface WorkBrief {
+  paper?: {doi:string|null;arxiv_id:string|null;journal:string|null};
   title: string;
   kind?: string | null;
   creators: string[];
@@ -75,8 +76,9 @@ export function workIdentity(w: Pick<WorkBrief, "medium" | "creators" | "first_r
  * claim stages are about, by medium / creators / first release, and what to do with text about another work. This is
  * an instruction to the model (claims are extracted / reviewed accordingly); it is not a publish condition (G-1).
  */
-export function workIdentityText(w: Pick<WorkBrief, "title" | "medium" | "creators" | "first_release">, role: "extract" | "review"): string {
+export function workIdentityText(w: Pick<WorkBrief, "title" | "medium" | "creators" | "first_release" | "paper">, role: "extract" | "review"): string {
   const lines = ["## 対象作品の同定（厳守）", `- 対象は『${w.title}』（${workIdentity(w)}）だけ。`];
+  if(w.paper) lines.push(`- 論文識別子 DOI=${w.paper.doi??"未確認"} / arXiv=${w.paper.arxiv_id??"未確認"} / 掲載誌=${w.paper.journal??"未確認"}。同じ著者・年の別論文の結果を対象論文の結果に混ぜない。引用グラフの他論文の書誌・要旨は対象との引用関係としてのみ扱い、他論文の結果を対象の結果にしない。主要結果のn・効果量・信頼区間・p値を優先して抽出し、出典中の数値表記を丸め・換算せず保持する。`);
   if (role === "extract") {
     lines.push("- 同じ題名・似た題名の別作品（別の媒体の作品、別の作者の作品、映画化・ドラマ化・記録映画・同名の別作品など）についての記述は、出典に書かれていても claim にしない。");
     lines.push("- 出典が対象作品と別作品の両方を扱っているときは、対象作品についての記述だけを取り出す。どちらの作品の話か判別できない記述は claim にしない。");
@@ -90,6 +92,7 @@ export function workLine(w: WorkBrief): string {
   const parts = [`題名: ${w.title}`, `作者/製作: ${w.creators.join("、") || "不明"}`, `媒体: ${w.medium}`];
   if (w.first_release) parts.push(`初出: ${w.first_release}`);
   if (w.kind) parts.push(`種別: ${w.kind}`);
+  if(w.paper) parts.push(`論文 DOI=${w.paper.doi??"未確認"} / arXiv=${w.paper.arxiv_id??"未確認"}。要旨・正規OA全文は一次ソースとして使う。有料壁は回避しない。`);
   if (w.kind === "nonfiction") parts.push("BKG: 論証・概念・根拠・章の論理が対象。物語の筋・結末・登場人物へ変換しない。著者の主張/事実/解釈を分離");
   const line = parts.join(" / ");
   return w.scope ? `${line}\n対象範囲: ${w.scope}` : line;

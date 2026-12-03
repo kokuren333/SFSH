@@ -49,7 +49,9 @@ const PLOT_NODE_FIELDS: Record<string, Spec> = {
   children: { array: { literal: "__plot__" } },
 };
 
+const CITATION_PAPER=obj({id:S,title:S,authors:arr(S),year:nul(N),doi:nul(S),cited_by_count:N,source_refs:arr(S),relation:en('foundation','reception','replication','criticism','development','unknown'),reason:S,recommendation:S});
 export const PUBLIC_WORK_SPEC: Spec = obj({
+  paper:opt(obj({doi:nul(S),arxiv_id:nul(S),journal:nul(S),source_ids:arr(S),reported_values:opt(arr(obj({label:S,value:S,source_id:S,source_refs:arr(S),status:en('book_only')}))),citation_graph:opt(obj({provider:nul(S),target_id:nul(S),cited_by_count:nul(N),hops:N,api_calls:N,selection:S,backward:arr(CITATION_PAPER),forward:arr(CITATION_PAPER),source_refs:arr(S),gaps:arr(S)}))})),
   schema: { literal: "sfsh-public/1" },
   book: opt(obj({
     fact_checks: opt(arr(obj({claim_id:S,text:S,status:en("verified","book_only","conflict"),book_source_ids:arr(S),external_source_ids:arr(S)}))),

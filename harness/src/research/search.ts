@@ -1,3 +1,4 @@
+import { citationCardTraceable } from "./fetch/citationApi.ts";
 import { resolveTier } from "./fetch/tiers.ts";
 import { isoLocal } from "../model/callLog.ts";
 import type { StageContext, StageResult } from "../job/context.ts";
@@ -536,7 +537,9 @@ export function assertCardsTraceable(workDir: string, instructionUrls?: string[]
       violations.push(`${card.source_id}: invalid url ${card.url}`);
       continue;
     }
-    if (card.origin?.kind === "search_event") {
+    if (card.origin?.kind === "citation_api") {
+      if(!citationCardTraceable(workDir,card)) violations.push(`${card.source_id}: citation API response is not traceable`);
+    } else if (card.origin?.kind === "search_event") {
       const callSet = byCall.get(card.origin.callId);
       if (!callSet) violations.push(`${card.source_id}: origin call ${card.origin.callId} not in search_log.json`);
       else if (!callSet.has(k)) violations.push(`${card.source_id}: ${card.url} not among results of call ${card.origin.callId}`);

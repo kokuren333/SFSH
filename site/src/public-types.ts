@@ -341,8 +341,11 @@ export interface PublicBook {
   edges:{id:string;from:string;to:string;relation:string;grade:Grade;source_refs:string[]}[];
   pages:{module:string;slug:string;label:string;blocks:TextBlock[]}[];
 }
+export interface PaperReportedValue {label:string;value:string;source_id:string;source_refs:string[];status:'book_only'}
+export interface CitationPaper {id:string;title:string;authors:string[];year:number|null;doi:string|null;cited_by_count:number;source_refs:string[];relation:string;reason:string;recommendation:string}
+export interface CitationGraph {provider:string|null;target_id:string|null;cited_by_count:number|null;hops:1;api_calls:number;selection:string;backward:CitationPaper[];forward:CitationPaper[];source_refs:string[];gaps:string[]}
 export interface PublicWork {
-  paper?: { doi:string|null; arxiv_id:string|null; journal:string|null; source_ids:string[] };
+  paper?: { doi:string|null; arxiv_id:string|null; journal:string|null; source_ids:string[]; citation_graph?:CitationGraph; reported_values?:PaperReportedValue[] };
   tts_kana?: KanaPlayback;
   book?: PublicBook;
   schema: "sfsh-public/1";

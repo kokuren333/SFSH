@@ -18,7 +18,7 @@ export function topParagraphs(w: PublicWork): KanaSource[] {
     const pages = w.book.pages;
     blocks('book/summary', pages.find(p => p.slug === 'summary')?.blocks ?? []);
     pages.filter(p => p.slug !== 'summary' && p.blocks.length).forEach((p, i) => {
-      add(`book/${p.slug}/heading`, `第${i + 1}章${p.label}`);
+      add(`book/${p.slug}/heading`, w.paper?p.label:`第${i + 1}章${p.label}`);
       blocks(`book/${p.slug}`, p.blocks);
     });
   }

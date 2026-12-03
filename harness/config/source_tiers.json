@@ -42,5 +42,7 @@
   {"pattern": "journals.plos.org", "tier": "T1", "license": null, "note": "Primary OA papers"},
   {"pattern": "nejm.org", "tier": "T1", "license": null, "note": "Primary articles and abstracts"},
   {"pattern": "nice.org.uk", "tier": "T1", "license": null, "note": "Clinical guidelines"},
-  {"pattern": "jstage.jst.go.jp", "tier": "T1", "license": null, "note": "Primary journal articles"}
+  {"pattern": "jstage.jst.go.jp", "tier": "T1", "license": null, "note": "Primary journal articles"},
+  {"pattern": "api.openalex.org", "tier": "T2", "license": null, "note": "Citation metadata index; citation is not independent verification"},
+  {"pattern": "api.semanticscholar.org", "tier": "T2", "license": null, "note": "Citation metadata index; citation is not independent verification"}
 ]
