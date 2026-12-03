@@ -193,7 +193,15 @@ export function mount(options: TtsOptions): TtsController | null {
   const status = el('p', 'tts-status');
   status.setAttribute('role', 'status');
   status.setAttribute('aria-live', 'polite');
-  bar.append(play.b, pause.b, stop.b, rateLabel, bgm.b, follow.b, seek, time, progress, status);
+  // Layout: transport buttons on their own row, the seek bar on a full-width row of its own (never
+  // squeezed onto the rate/BGM row), then rate + BGM + progress, then the status line.
+  const transportRow = el('div', 'tts-row tts-row--transport');
+  transportRow.append(play.b, pause.b, stop.b, follow.b);
+  const seekRow = el('div', 'tts-row tts-row--seek');
+  seekRow.append(seek, time);
+  const optionRow = el('div', 'tts-row tts-row--options');
+  optionRow.append(rateLabel, bgm.b, progress);
+  bar.append(transportRow, seekRow, optionRow, status);
   host.append(bar);
 
   // ---- state

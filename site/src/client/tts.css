@@ -26,12 +26,18 @@
 }
 .tts-bar {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  flex-direction: column;
   gap: var(--tts-gap, var(--layout-tap-gap, 8px));
   padding-block: var(--space-xs, 4px);
   color: var(--tts-text, var(--color-text, #0d0d0d));
   font-size: var(--fs-small, 14px);
+}
+/* One row per control group: transport buttons / seek / rate+BGM. The seek row is always full width. */
+.tts-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tts-gap, var(--layout-tap-gap, 8px));
 }
 .tts-btn {
   display: inline-flex;
@@ -51,14 +57,16 @@
 .tts-rate { display: inline-flex; align-items: center; gap: var(--space-xs, 4px); color: var(--tts-sub, var(--color-sub, #5d5d5d)); }
 .tts-rate__select { min-height: var(--layout-tap, 44px); padding: var(--space-xs, 4px) var(--space-s, 8px); font-size: var(--fs-small, 14px); }
 .tts-bgm[aria-pressed="false"] { color: var(--tts-sub, var(--color-sub, #5d5d5d)); opacity: 0.75; }
-.tts-seek { flex: 1 1 120px; min-width: 80px; min-height: var(--layout-tap, 44px); accent-color: var(--tts-accent-c); }
+/* The seek input takes the whole row (only the time label sits beside it), so its full box is one wide,
+   tap-height drag target — nothing else competes for the row, at any viewport width. */
+.tts-seek { flex: 1 1 auto; min-width: 0; height: var(--layout-tap, 44px); margin: 0; accent-color: var(--tts-accent-c); cursor: pointer; }
 .tts-time { color: var(--tts-sub, var(--color-sub, #5d5d5d)); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .tts-audio { display: none; }
 .tts-progress { color: var(--tts-sub, var(--color-sub, #5d5d5d)); font-variant-numeric: tabular-nums; }
 .tts-progress:empty { display: none; }
-.tts-status { flex-basis: 100%; margin: 0; color: var(--tts-sub, var(--color-sub, #5d5d5d)); }
+.tts-status { margin: 0; color: var(--tts-sub, var(--color-sub, #5d5d5d)); }
 .tts-status:empty { display: none; }
-.tts-host .tts-btn:focus-visible, .tts-host select:focus-visible { outline: var(--line-strong, 2px) solid var(--tts-accent-c); outline-offset: var(--line-figure, 1px); }
+.tts-host .tts-btn:focus-visible, .tts-host select:focus-visible, .tts-host input:focus-visible { outline: var(--line-strong, 2px) solid var(--tts-accent-c); outline-offset: var(--line-figure, 1px); }
 
 /* The sentence being read: a quiet accent tint. Background only, so nothing moves. */
 .tts-current {
