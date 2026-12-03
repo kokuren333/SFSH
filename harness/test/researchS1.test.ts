@@ -672,6 +672,13 @@ test("reviewClaims: round 2 re-raise answered with revise resolves; copied_phras
 });
 
 test("reviewClaims: batches fill the configured width (A14: 250 claims, width 6 → 6 batches of ≤42)", async () => {
+  // Pin the parallel config to numeric width 6: the deployed config may be "auto" (2026-12-03),
+  // and this test asserts the batching arithmetic for width 6 specifically.
+  const cfgPath = join(mkdtempSync(join(tmpdir(), "sfsh-parallel-cfg-")), "parallel.json");
+  writeFileSync(cfgPath, JSON.stringify({ global_model_calls: 6, stage_width_default: 6, stages: { claim_review: 6 } }), "utf8");
+  const prevEnv = process.env.SFSH_PARALLEL_CONFIG;
+  process.env.SFSH_PARALLEL_CONFIG = cfgPath;
+  try {
   const { ctx, workDir, haiku } = makeCtx({ haiku: () => ({ output: { findings: [] } }) });
   const card = seedSource(workDir, "https://a.example/p1", SRC_TEXT);
   writeClaims(workDir, Array.from({ length: 250 }, (_, i) => mkClaim(`c${String(i + 1).padStart(4, "0")}`, card.source_id)));
@@ -679,6 +686,10 @@ test("reviewClaims: batches fill the configured width (A14: 250 claims, width 6 
   assert.equal(haiku.calls.length, 6);
   assert.equal(r.metrics.agreed, 250);
   assert.equal(readClaimsReview(workDir).length, 6);
+  } finally {
+    if (prevEnv === undefined) delete process.env.SFSH_PARALLEL_CONFIG;
+    else process.env.SFSH_PARALLEL_CONFIG = prevEnv;
+  }
 });
 
 // ---------- follow-up ----------

@@ -51,6 +51,7 @@ import { pauseWallClock, resumeWallClock } from "../research/wallClock.ts";
 import { isWorkRestricted } from "../works/ops.ts";
 import { applyMerge, findMergeTarget, idempotencyKey } from "./idempotency.ts";
 import { acquireWorkerLock, appendWorkerLog } from "./lock.ts";
+import { hostResources, loadParallelConfig } from "../util/parallel.ts";
 import { listPendingNotices, markNoticeSent } from "./notify.ts";
 import { clarifyText, effectiveMedium, effectiveQuery, notifyJob, pendingPick } from "./ops.ts";
 import { parseRange } from "./range.ts";
@@ -153,6 +154,11 @@ export async function runWorker(env: QueueEnv, depsIn: WorkerDeps, opts: WorkerO
   const lock = acquireWorkerLock(env, now);
   summary.tookOverFrom = lock.tookOverFrom;
   appendWorkerLog(env, `worker start concurrency=${concurrency}${opts.once ? " (once)" : ""}${opts.maxJobs != null ? ` max-jobs=${opts.maxJobs}` : ""}${lock.tookOverFrom !== null ? ` (took over stale lock of pid ${lock.tookOverFrom})` : ""}`, now());
+  {
+    const pc = loadParallelConfig();
+    const hr = hostResources();
+    appendWorkerLog(env, `parallel: global_model_calls=${pc.global_model_calls} stage_width=${pc.stage_width_default} (host ${hr.cores} cores, ${Math.round(hr.totalMemBytes / 1024 ** 3)}GB RAM)`, now());
+  }
 
   /** Fresh read → mutate → save → afterTransition. Skips (returns null) when the job is gone or not in `expect`. */
   const update = (jobId: string, expect: readonly JobStateName[] | null, mutate: (j: JobRequest) => void, note: string | null): JobRequest | null =>

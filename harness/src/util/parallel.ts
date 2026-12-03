@@ -3,10 +3,16 @@
  *
  *   {
  *     "global_model_calls": 6,        // model CLI processes running at the same time, shared by every job and
- *                                     // every sfsh process on this PC (model/slots.ts). 1..32
- *     "stage_width_default": 6,       // in-stage width when a stage has no entry. 1..16
- *     "stages": { "claims": 6, ... }  // per-stage override. 1..16
+ *                                     // every sfsh process on this PC (model/slots.ts). 1..64, or "auto"
+ *     "stage_width_default": 6,       // in-stage width when a stage has no entry. 1..64, or "auto"
+ *     "stages": { "claims": 6, ... }  // per-stage override. 1..64, or "auto"
  *   }
+ *
+ * "auto" (2026-12-03, Ren: 上限はCPUやメモリに合わせる / ジョブ16モデル64ぐらいでもいい):
+ *   global = clamp(cores * 2, 12, MAX_GLOBAL_MODEL_CALLS), memory guard floor(50% of total RAM / 512 MB per call) as a cap.
+ *   stage "auto" = the resolved global value (a stage never asks for more than the global cap allows anyway).
+ * On the ai-server (32 cores / 123 GB) global and stages resolve to 64 (memory term ~123, non-binding:
+ * 64 calls × 512 MB = 32 GB < ~61 GB budget). Numeric values keep their exact old meaning on every host.
  *
  * Stage keys (STAGE_KEYS):
  *   claims        S1 claim extraction batches (claims_r1, follow-up / gapfill extraction)
@@ -25,6 +31,7 @@
  * file is an error (no silent fallback to a value the operator did not write).
  */
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { paths } from "../paths.ts";
 
@@ -33,8 +40,29 @@ export type StageKey = (typeof STAGE_KEYS)[number];
 
 export const DEFAULT_GLOBAL_MODEL_CALLS = 6;
 export const DEFAULT_STAGE_WIDTH = 6;
-export const MAX_GLOBAL_MODEL_CALLS = 32;
-export const MAX_STAGE_WIDTH = 16;
+export const MAX_GLOBAL_MODEL_CALLS = 64;
+export const MAX_STAGE_WIDTH = 64;
+
+/** Estimated RAM per concurrent model CLI process for the auto memory guard. */
+export const AUTO_MODEL_CALL_MEM_BYTES = 512 * 1024 ** 2;
+/** Share of total RAM the auto guards may budget. */
+export const AUTO_MEM_BUDGET_RATIO = 0.5;
+
+export interface HostResources {
+  cores: number;
+  totalMemBytes: number;
+}
+
+export function hostResources(): HostResources {
+  return { cores: Math.max(1, os.cpus().length), totalMemBytes: os.totalmem() };
+}
+
+/** Resolve "auto" global model-call cap from host resources (injectable for tests). */
+export function resolveAutoGlobalModelCalls(host: HostResources = hostResources()): number {
+  const cpuTerm = Math.min(MAX_GLOBAL_MODEL_CALLS, Math.max(12, host.cores * 2));
+  const memTerm = Math.floor((host.totalMemBytes * AUTO_MEM_BUDGET_RATIO) / AUTO_MODEL_CALL_MEM_BYTES);
+  return Math.max(1, Math.min(cpuTerm, Math.max(1, memTerm)));
+}
 
 export interface ParallelConfig {
   global_model_calls: number;
@@ -47,21 +75,26 @@ export function parallelConfigPath(): string {
 }
 
 function int(v: unknown, lo: number, hi: number, where: string): number {
-  if (typeof v !== "number" || !Number.isInteger(v) || v < lo || v > hi) throw new Error(`${where} must be an integer ${lo}..${hi} (got ${JSON.stringify(v)})`);
+  if (typeof v !== "number" || !Number.isInteger(v) || v < lo || v > hi) throw new Error(`${where} must be an integer ${lo}..${hi} or "auto" (got ${JSON.stringify(v)})`);
   return v;
 }
 
-export function parseParallelConfig(raw: Record<string, unknown>, where = "parallel.json"): ParallelConfig {
+export function parseParallelConfig(raw: Record<string, unknown>, where = "parallel.json", host: HostResources = hostResources()): ParallelConfig {
+  const autoGlobal = resolveAutoGlobalModelCalls(host);
+  const global = raw.global_model_calls === undefined ? DEFAULT_GLOBAL_MODEL_CALLS : raw.global_model_calls === "auto" ? autoGlobal : int(raw.global_model_calls, 1, MAX_GLOBAL_MODEL_CALLS, `${where}: global_model_calls`);
+  // A stage width never exceeds the global cap in effect; "auto" resolves to that cap.
+  const autoStage = Math.min(global, MAX_STAGE_WIDTH);
+  const stageVal = (v: unknown, w: string): number => (v === "auto" ? autoStage : int(v, 1, MAX_STAGE_WIDTH, w));
   const out: ParallelConfig = {
-    global_model_calls: raw.global_model_calls === undefined ? DEFAULT_GLOBAL_MODEL_CALLS : int(raw.global_model_calls, 1, MAX_GLOBAL_MODEL_CALLS, `${where}: global_model_calls`),
-    stage_width_default: raw.stage_width_default === undefined ? DEFAULT_STAGE_WIDTH : int(raw.stage_width_default, 1, MAX_STAGE_WIDTH, `${where}: stage_width_default`),
+    global_model_calls: global,
+    stage_width_default: raw.stage_width_default === undefined ? DEFAULT_STAGE_WIDTH : stageVal(raw.stage_width_default, `${where}: stage_width_default`),
     stages: {},
   };
   const st = raw.stages ?? {};
   if (typeof st !== "object" || Array.isArray(st) || st === null) throw new Error(`${where}: stages must be an object`);
   for (const [k, v] of Object.entries(st as Record<string, unknown>)) {
     if (!(STAGE_KEYS as readonly string[]).includes(k)) throw new Error(`${where}: unknown stage key "${k}" (known: ${STAGE_KEYS.join(", ")})`);
-    out.stages[k as StageKey] = int(v, 1, MAX_STAGE_WIDTH, `${where}: stages.${k}`);
+    out.stages[k as StageKey] = stageVal(v, `${where}: stages.${k}`);
   }
   return out;
 }

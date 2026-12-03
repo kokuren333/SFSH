@@ -5,7 +5,8 @@ import path from "node:path";
 import { test } from "node:test";
 import { acquireModelSlot, heldSlots, withModelSlot } from "../src/model/slots.ts";
 import { reviewBatchSize } from "../src/research/claimReview.ts";
-import { parseParallelConfig, stageWidth } from "../src/util/parallel.ts";
+import { parseParallelConfig, resolveAutoGlobalModelCalls, stageWidth } from "../src/util/parallel.ts";
+import { parseConcurrency, resolveAutoConcurrency } from "../src/queue/workerConfig.ts";
 import { pool } from "../src/util/pool.ts";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -84,4 +85,47 @@ test("A14 claim review batch size fills the width (40..120 per batch)", () => {
   assert.equal(reviewBatchSize(30, 6), 40);
   assert.equal(reviewBatchSize(1000, 6), 120);
   assert.equal(reviewBatchSize(318, 3), 106);
+});
+
+const GB = 1024 ** 3;
+const BIG_HOST = { cores: 32, totalMemBytes: 123 * GB }; // ai-server
+
+test("auto concurrency (2026-12-03): numeric values pass through unchanged", () => {
+  assert.equal(parseConcurrency(3, "test", BIG_HOST), 3);
+  assert.equal(parseConcurrency(16, "test", BIG_HOST), 16);
+  assert.throws(() => parseConcurrency(17, "test", BIG_HOST), /max_concurrent_jobs/);
+  assert.throws(() => parseConcurrency("wide", "test", BIG_HOST), /max_concurrent_jobs/);
+  const c = parseParallelConfig({ global_model_calls: 8, stage_width_default: 5, stages: { write: 4 } }, "test", BIG_HOST);
+  assert.equal(c.global_model_calls, 8);
+  assert.equal(c.stage_width_default, 5);
+  assert.equal(c.stages.write, 4);
+});
+
+test("auto concurrency: ai-server host resolves to jobs 16 / global 64 / stages 64", () => {
+  assert.equal(resolveAutoConcurrency(BIG_HOST), 16);
+  assert.equal(parseConcurrency("auto", "test", BIG_HOST), 16);
+  assert.equal(resolveAutoGlobalModelCalls(BIG_HOST), 64);
+  const c = parseParallelConfig({ global_model_calls: "auto", stage_width_default: "auto", stages: { write: "auto", search: "auto" } }, "test", BIG_HOST);
+  assert.equal(c.global_model_calls, 64);
+  assert.equal(c.stage_width_default, 64);
+  assert.equal(c.stages.write, 64);
+  assert.equal(stageWidth("search", c), 64);
+});
+
+test("auto concurrency: small hosts hit the floors, tiny hosts still get 1", () => {
+  const small = { cores: 4, totalMemBytes: 8 * GB };
+  assert.equal(resolveAutoConcurrency(small), 4); // clamp(floor(4/2),4,16); mem term 4
+  assert.equal(resolveAutoGlobalModelCalls(small), 8); // cpu term 12, but mem guard floor(4GB/512MB)=8 binds
+});
+
+test("auto concurrency: memory guard binds when RAM is scarce", () => {
+  const ramStarved = { cores: 64, totalMemBytes: 4 * GB };
+  assert.equal(resolveAutoConcurrency(ramStarved), 2); // floor(4GB*0.5/1GB)
+  assert.equal(resolveAutoGlobalModelCalls(ramStarved), 4); // floor(4GB*0.5/512MB)
+  const tiny = { cores: 1, totalMemBytes: 256 * 1024 ** 2 };
+  assert.equal(resolveAutoConcurrency(tiny), 1);
+  assert.equal(resolveAutoGlobalModelCalls(tiny), 1);
+  const c = parseParallelConfig({ global_model_calls: "auto", stage_width_default: "auto" }, "test", ramStarved);
+  assert.equal(c.global_model_calls, 4);
+  assert.equal(c.stage_width_default, 4, "stage auto never exceeds the resolved global cap");
 });
