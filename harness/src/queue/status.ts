@@ -3,7 +3,7 @@
  * Both return `{ ok, text, data }` — text for the CLI / bot reply, data for `--json`.
  */
 import fs from "node:fs";
-import { readState, stagesFor, statePath, type JobState } from "../job/runner.ts";
+import { readState, STAGES, statePath, type JobState } from "../job/runner.ts";
 import { listNotices } from "./notify.ts";
 import { formatRange } from "./range.ts";
 import { findJob, listJobs, type QueueEnv } from "./store.ts";
@@ -29,9 +29,9 @@ function stateFile(env: QueueEnv, jobId: string): JobState | null {
 /** The stage the runner is in (running), or the next one to run. */
 export function currentStage(st: JobState | null): string | null {
   if (!st) return null;
-  const running = stagesFor(st).find((s) => st.stages[s].status === "running");
+  const running = STAGES.find((s) => st.stages[s].status === "running");
   if (running) return running;
-  return stagesFor(st).find((s) => st.stages[s].status !== "done") ?? null;
+  return STAGES.find((s) => st.stages[s].status !== "done") ?? null;
 }
 
 function oneLine(j: JobRequest): string {
@@ -92,7 +92,7 @@ export function jobStatus(env: QueueEnv, jobId: string): StatusView {
   const loc = findJob(env, jobId);
   const st = stateFile(env, jobId);
   const stages = st
-    ? stagesFor(st).map((s) => ({ stage: s, status: st.stages[s].status, attempts: st.stages[s].attempts, duration_ms: st.stages[s].duration_ms, error: st.stages[s].error }))
+    ? STAGES.map((s) => ({ stage: s, status: st.stages[s].status, attempts: st.stages[s].attempts, duration_ms: st.stages[s].duration_ms, error: st.stages[s].error }))
     : [];
   const notices = listNotices(env, { job_id: jobId }).map((n) => ({ id: n.id, at: n.at, kind: n.kind, text: n.text, sent_at: n.sent_at ?? null, sent_via: n.sent_via ?? null }));
   if (!loc) {

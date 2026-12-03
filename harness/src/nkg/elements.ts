@@ -1,4 +1,4 @@
-import { BOOK_MENU, SPECIALIST_MENU } from "./bookMenu.ts";
+import { BOOK_MENU } from "./bookMenu.ts";
 /**
  * Model-facing element shapes for S2 authoring (WP-1.5).
  *
@@ -29,7 +29,7 @@ const sArr = { type: "array", items: { type: "string" } };
 const en = (...v: string[]) => ({ type: "string", enum: v });
 
 export const SPECS = {
-  ...Object.fromEntries([...BOOK_MENU, { module: "B11", type: "BookTopic", label: "追加の視点", slug: "additional", guide: "作品理解に効く追加の視点。必要な場合だけ採用" }, ...SPECIALIST_MENU].map((m,i) => [m.type, { kind: m.type, edge: false, key: m.type.toLowerCase(), module: m.module, idPrefix: `bk${i+1}_`, fields: { stance: en("author_claim", "fact", "harness_interpretation"), section: ns, ...(m.type === "Term" ? { reading: ns } : m.type === "ChapterIssue" ? { question: ns, answer: ns } : {}) }, guide: m.guide + "。stance: 著者の主張/出典で確認できる事実/ハーネスの解釈を必ず区別。著者が使う事例を事実の証明にしない。sectionは出典で確認できた部・章・節または論点名。原文引用なし。" }])),
+  ...Object.fromEntries([...BOOK_MENU, { module: "B11", type: "BookTopic", label: "追加の視点", slug: "additional", guide: "作品理解に効く追加の視点。必要な場合だけ採用" }].map((m,i) => [m.type, { kind: m.type, edge: false, key: m.type.toLowerCase(), module: m.module, idPrefix: `bk${i+1}_`, fields: { stance: en("author_claim", "fact", "harness_interpretation"), section: ns }, guide: m.guide + "。stance: 著者の主張/出典で確認できる事実/ハーネスの解釈を必ず区別。著者が使う事例を事実の証明にしない。sectionは出典で確認できた部・章・節または論点名。原文引用なし。" }])),
   ArgumentLink: { kind: "ArgumentLink", edge: true, key: "argument_links", module: "B02", idPrefix: "bal", fields: { relation: s }, guide: "論拠→主張、事例→論拠、反例→主張。relation は supports/qualifies/challenges 等を日本語で簡潔に。論証のリンクを必ず作る。ハーネスが導く関係はsfsh_analysis" },
   ConceptLink: { kind: "ConceptLink", edge: true, key: "concept_links", module: "B03", idPrefix: "bcl", fields: { relation: s }, guide: "概念→概念の定義的・対立的・依存関係。リンクで概念マップにする" },
   // ---- fact layer ----
@@ -140,11 +140,11 @@ export const INTERP_GROUPS: CallGroup[] = [
 ];
 
 export const BOOK_GROUPS: CallGroup[] = [
-  { name: "book_core", kinds: ["Thesis", "Concept", "Outline", "AuthorContext", "Evidence", "Chronology", "Term", "ConceptRelation", "Procedure", "DecisionCriterion", "NumericCriterion", "ChapterIssue"] },
+  { name: "book_core", kinds: ["Thesis", "Concept", "Outline", "AuthorContext", "Evidence", "Chronology"] },
   { name: "book_argument", kinds: ["Argument", "Assumption", "Criticism", "OpenQuestion", "BookTopic", "ArgumentLink", "ConceptLink"] },
 ];
 
-export const FACT_MODULES: ModuleId[] = ["B12", "B13", "B14", "B15", "B16", "B17", "B01", "B03", "B04", "B05", "B06", "B09","M01", "M03", "M04", "M05", "M08", "M09", "M12"];
+export const FACT_MODULES: ModuleId[] = ["B01", "B03", "B04", "B05", "B06", "B09","M01", "M03", "M04", "M05", "M08", "M09", "M12"];
 export const INTERP_MODULES: ModuleId[] = ["B02", "B07", "B08", "B10", "B11","M02", "M06", "M07", "M10", "M11"];
 
 /** Specs of a group whose module is enabled ("extra" is always on). */

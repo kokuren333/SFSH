@@ -2,7 +2,7 @@ import { settleKana } from "../kana/background.ts";
 import fs from "node:fs";
 import path from "node:path";
 import { isoLocal } from "../model/callLog.ts";
-import { completionNotice, newJobState, nextJobId, readState, runJob, statePath, PIPELINE_STAGES as STAGES, writeJobBudget, writeState, type JobState, type StageName } from "../job/runner.ts";
+import { completionNotice, newJobState, nextJobId, readState, runJob, statePath, STAGES, writeJobBudget, writeState, type JobState, type StageName } from "../job/runner.ts";
 import { readWork } from "../works/store.ts";
 import { getModelPort } from "../model/index.ts";
 import { paths } from "../paths.ts";
@@ -82,7 +82,6 @@ async function jobResume(args: string[]): Promise<number> {
   const st = readState(paths.jobLogDir, id);
   // A stage left "running" by a killed process is retried (attempt counter kept, 4.4).
   for (const s of STAGES) {
-    if (!st.stages[s]) continue;
     if (st.stages[s].status === "running") st.stages[s].status = "pending";
     if (st.stages[s].status === "failed" && st.state === "failed") {
       st.stages[s].status = "pending";
@@ -99,7 +98,7 @@ async function jobResume(args: string[]): Promise<number> {
       console.error(`--from: unknown stage ${from}`);
       return 2;
     }
-    for (const s of STAGES.slice(k)) Object.assign(st.stages[s] ??= {status:"pending",attempts:0,started_at:null,finished_at:null,duration_ms:null,metrics:{},warnings:[],error:null}, { status: "pending", attempts: 0, error: null });
+    for (const s of STAGES.slice(k)) Object.assign(st.stages[s], { status: "pending", attempts: 0, error: null });
     st.state = "received";
   }
   const ui = args.indexOf("--until");
@@ -184,7 +183,6 @@ function jobStatus(args: string[]): number {
   console.log(`job ${st.job_id}  state=${st.state}  work=${st.work_id ?? "-"}  budget: search ${st.budget.searchesUsed}/${st.budget.limits.searches}, fetch ${st.budget.fetchesUsed}/${st.budget.limits.fetches}`);
   for (const s of STAGES) {
     const r = st.stages[s];
-    if (!r) continue;
     console.log(`  ${s.padEnd(10)} ${r.status.padEnd(8)} att=${r.attempts} ${r.duration_ms != null ? Math.round(r.duration_ms / 1000) + "s" : ""} ${r.error ?? ""}`);
   }
   return 0;

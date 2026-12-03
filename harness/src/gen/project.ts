@@ -1,4 +1,4 @@
-import { ALL_BOOK_MENU as BOOK_MENU, BOOK_TYPES } from "../nkg/bookMenu.ts";
+import { BOOK_MENU, BOOK_TYPES } from "../nkg/bookMenu.ts";
 import type { BookNode } from "../nkg/types.ts";
 /**
  * WP-2.2 public projection (REQUIREMENTS §2.6). Deterministic, no model calls.
@@ -657,7 +657,7 @@ export function buildProjection(inp: ProjectionInput): { projection: PublicWork;
   if (bookNodes.length || nkg.work.kind === "nonfiction") {
     pw.book = {
       ...(nkg.fact_checks ? {fact_checks:nkg.fact_checks.map(({claim_id,text,status,book_source_ids,external_source_ids})=>({claim_id,text,status,book_source_ids,external_source_ids}))}:{}),
-      nodes:bookNodes.map(n=>({id:n.id,module:n.module,type:n.type,label:n.label,summary:n.summary??null,stance:n.stance,section:n.section,...(n.type==="Term"?{reading:n.reading??null}:n.type==="ChapterIssue"?{question:n.question??null,answer:n.answer??null}:{}),grade:n.meta.confidence.grade,epistemic:n.meta.epistemic,source_refs:include(n)})),
+      nodes:bookNodes.map(n=>({id:n.id,module:n.module,type:n.type,label:n.label,summary:n.summary??null,stance:n.stance,section:n.section,grade:n.meta.confidence.grade,epistemic:n.meta.epistemic,source_refs:include(n)})),
       edges:pubEdges.filter(e=>e.type==="ArgumentLink"||e.type==="ConceptLink").map(e=>({id:e.id,from:e.from,to:e.to,relation:(e as import("../nkg/types.ts").BookEdge).relation,grade:e.meta.confidence.grade,source_refs:include(e)})),
       pages:BOOK_MENU.filter(m=>nkg.work.module_selection.some(s=>s.module===m.module&&s.enabled)).map(m=>({module:m.module,slug:m.slug,label:m.label,blocks:[]})),
     };

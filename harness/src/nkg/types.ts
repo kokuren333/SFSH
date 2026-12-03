@@ -1,7 +1,7 @@
 /** TypeScript mirror of harness/schema/nkg.schema.json (REQUIREMENTS v1.3 §2.2–2.4). */
-import type { MODULE_IDS, NODE_TYPES, EDGE_TYPES } from "./schemaSource.ts";
+import type { MODULE_IDS, LEGACY_MODULE_IDS, NODE_TYPES, EDGE_TYPES } from "./schemaSource.ts";
 
-export type ModuleId = (typeof MODULE_IDS)[number];
+export type ModuleId = (typeof MODULE_IDS)[number] | (typeof LEGACY_MODULE_IDS)[number];
 export type NodeModule = ModuleId | "extra";
 export type NodeType = (typeof NODE_TYPES)[number];
 export type EdgeType = (typeof EDGE_TYPES)[number];

@@ -24,7 +24,6 @@ export interface VerifiedAlias {
 }
 
 export interface VerifiedCandidate {
-  specialist_field?: string | null;
   kind?: "fiction" | "nonfiction" | "mixed" | null;
   kind_reason?: string;
   kind_evidence?: VerifiedEvidence[];
@@ -110,7 +109,6 @@ export function verifyCandidates(raw: ExtractedCandidate[], sources: Map<string,
     });
     const kind = ["fiction", "nonfiction", "mixed"].includes(c.kind ?? "") && kindEvidence.length && c.kind_reason?.trim() ? c.kind : null;
     kept.push({
-      specialist_field: kind === "nonfiction" && kindEvidence.length ? c.specialist_field?.trim() || null : null,
       kind, kind_reason: c.kind_reason ?? "", kind_evidence: kindEvidence,
       title,
       title_original: c.title_original?.trim() || null,

@@ -3,7 +3,6 @@ import { isoLocal } from "../model/callLog.ts";
 import type { StageContext, StageResult } from "../job/context.ts";
 import { filterSelections, recordSearchCall, urlMatchKey, type CandidateFilterResult, type ModelSelection, type SearchCallRecord } from "./candidates.ts";
 import { ASPECT_GUIDE, type WorkBrief } from "./prompts/common.ts";
-import { specialistResearch } from "./specialist.ts";
 import { buildSearchPrompt, buildSupplementPrompt, MAX_SELECTIONS, SEARCH_SCHEMA, SUPPLEMENT_MAX_SELECTIONS } from "./prompts/search.ts";
 import {
   appendCandidates,
@@ -344,7 +343,7 @@ export async function runSearch(ctx: StageContext, opts: RunSearchOptions): Prom
     aspects: opts.aspects,
     maxSearches: cap,
     round: opts.round,
-    hints: specialistResearch(ctx.workDir) ? [...(opts.hints ?? []), ...specialistResearch(ctx.workDir)!.source_hints] : opts.hints,
+    hints: opts.hints,
     instructionUrls: opts.instructionUrls,
     avoidUrls: [...new Set([...readSources(ctx.workDir).map((c) => c.url), ...readFetchLog(ctx.workDir).map((d) => d.url)])],
   });
@@ -416,7 +415,7 @@ async function runSupplement(ctx: StageContext, opts: RunSearchOptions, searches
   const enabled = so.enabled ?? opts.round === 1;
   const o = {
     minSearches: so.minSearches ?? SUPPLEMENT_MIN_SEARCHES,
-    maxCalls: so.maxCalls ?? specialistResearch(ctx.workDir)?.supplement_max_calls ?? SUPPLEMENT_MAX_CALLS,
+    maxCalls: so.maxCalls ?? SUPPLEMENT_MAX_CALLS,
     searchesPerCall: so.searchesPerCall ?? SUPPLEMENT_SEARCHES_PER_CALL,
     reserveSearches: so.reserveSearches ?? SUPPLEMENT_RESERVE_SEARCHES,
   };

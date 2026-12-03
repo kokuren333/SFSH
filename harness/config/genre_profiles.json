@@ -23,10 +23,6 @@
     "comedy":          { "add": ["M11"], "weights": { "M01": 0.1 }, "hints": {} },
     "slice_of_life":   { "add": ["M11"], "weights": { "M07": 0.1 }, "hints": {} },
     "sports":          { "add": ["M11"], "weights": { "M07": 0.2 }, "hints": {} },
-    "war":             { "add": ["M08"], "weights": { "M01": 0.2, "M12": 0.2 }, "hints": { "faction_emphasis": true } },
-    "medicine": { "add": [], "weights": {}, "hints": {} },
-    "engineering": { "add": [], "weights": {}, "hints": {} },
-    "law": { "add": [], "weights": {}, "hints": {} },
-    "specialist": {"add": [], "weights": {}, "hints": {}, "specialist_modules": ["B12", "B13", "B14", "B15", "B16", "B17"], "budget": {"searches": 80, "fetches": 120}, "frames": {"plot": {"cap": {"searches": 10, "fetches": 16}, "reserve": {"searches": 30, "fetches": 40}}, "analysis": {"cap": {"searches": 18, "fetches": 24}, "reserve": {"searches": 16, "fetches": 24}}, "factcheck": {"cap": {"searches": 8, "fetches": 12}}}, "source_hints": ["公開目次・章の論点", "大学シラバス・講義資料", "ガイドライン一覧・学会・PMDA", "規格・公式ドキュメント・一次資料（原著本文の転載は除外）"], "supplement_max_calls": 6}
+    "war":             { "add": ["M08"], "weights": { "M01": 0.2, "M12": 0.2 }, "hints": { "faction_emphasis": true } }
   }
 }

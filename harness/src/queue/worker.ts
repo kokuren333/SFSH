@@ -37,7 +37,7 @@ import {
   newJobState,
   readState,
   runJob,
-  stagesFor,
+  STAGES,
   statePath,
   writeJobBudget,
   writeState,
@@ -189,7 +189,7 @@ export async function runWorker(env: QueueEnv, depsIn: WorkerDeps, opts: WorkerO
     if (!fs.existsSync(statePath(env.jobsDir, jobId))) return [];
     const st = readState(env.jobsDir, jobId);
     const reset: string[] = [];
-    for (const s of stagesFor(st)) {
+    for (const s of STAGES) {
       if (st.stages[s].status === "running") {
         st.stages[s].status = "pending";
         reset.push(`${s}@attempt${st.stages[s].attempts}`);
@@ -443,7 +443,7 @@ export async function runWorker(env: QueueEnv, depsIn: WorkerDeps, opts: WorkerO
     }
     resetRunning(jobId, "before run");
     let st = readState(env.jobsDir, jobId);
-    const first = stagesFor(st).find((s) => st.stages[s].status !== "done");
+    const first = STAGES.find((s) => st.stages[s].status !== "done");
     let current: JobStateName = first ? stateOfStage(first) : "checking";
     if (current === "identifying") current = "researching";
     const picked = update(jobId, ["queued"], (x) => (x.state = current), `worker picked (priority ${loc.job.options.priority}); ${first ? `resumes at stage ${first}` : "all stages done"}`);

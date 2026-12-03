@@ -2,10 +2,8 @@ import type { PublicWork } from '../../../site/src/public-types.ts';
 import { readJson } from '../nkg/io.ts';
 import { readClaims, readSources, readRawText } from '../research/researchIo.ts';
 import { defaultTargets, FACTCHECK_FILE, type FactCheck, type FactCheckFile } from '../research/factcheck.ts';
-import { isSpecialist } from '../research/specialist.ts';
-/** Objective integrity only. Semantic certainty/overstatement remains a review advisory. */
+/** Dormant pending Ren’s decision; retained for A21 reuse, disconnected from conform. */
 export function checkFactChecks(workDir:string,pw:PublicWork):string[] {
-  if(!isSpecialist(workDir))return [];
   const report=readJson<FactCheckFile|null>(workDir,FACTCHECK_FILE,null);
   const nkg=readJson<{fact_checks?:FactCheck[]}>(workDir,'nkg/nkg.json',{});
   const expected=defaultTargets(readClaims(workDir)).filter(t=>!report?.excluded.includes(t.claim_id));

@@ -35,14 +35,5 @@
   { "pattern": "5ch.io", "tier": "T5", "license": null, "note": "Anonymous forum" },
   { "pattern": "x.com", "tier": "T5", "license": null, "note": "Social media" },
   { "pattern": "twitter.com", "tier": "T5", "license": null, "note": "Social media" },
-  { "pattern": "reddit.com", "tier": "T5", "license": null, "note": "Forum" },
-  {"pattern": "pmda.go.jp", "tier": "T1", "license": null, "note": "医薬品医療機器総合機構"},
-  {"pattern": "mhlw.go.jp", "tier": "T1", "license": null, "note": "厚生労働省"},
-  {"pattern": "kansensho.or.jp", "tier": "T1", "license": null, "note": "日本感染症学会"},
-  {"pattern": "idsociety.org", "tier": "T1", "license": null, "note": "IDSA guidelines"},
-  {"pattern": "who.int", "tier": "T1", "license": null, "note": "WHO guidelines"},
-  {"pattern": "ietf.org", "tier": "T1", "license": null, "note": "IETF standards"},
-  {"pattern": "rfc-editor.org", "tier": "T1", "license": null, "note": "RFC primary standards"},
-  {"pattern": "w3.org", "tier": "T1", "license": null, "note": "W3C standards"},
-  {"pattern": "whatwg.org", "tier": "T1", "license": null, "note": "WHATWG standards"}
+  { "pattern": "reddit.com", "tier": "T5", "license": null, "note": "Forum" }
 ]
