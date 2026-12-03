@@ -564,9 +564,9 @@ export async function runWorker(env: QueueEnv, depsIn: WorkerDeps, opts: WorkerO
   };
   const publishWaitLogged = new Set<string>();
 
-  /** Next publish_pending job (build order), or null; logs (once per job) when it has to wait for unchecked works. */
-  const nextPublishable = (): JobRequest | null => {
-    const pending = listJobs(env, ["done"])
+  /** All publish_pending jobs in publish order (the order their builds finished). */
+  const pendingPublishes = (): JobRequest[] =>
+    listJobs(env, ["done"])
       .map((l) => l.job)
       .filter((j) => j.state === "publish_pending")
       .sort((a, b) => {
@@ -574,7 +574,10 @@ export async function runWorker(env: QueueEnv, depsIn: WorkerDeps, opts: WorkerO
         const ob = b.publish_wait?.order ?? Date.parse(b.publish_wait?.since ?? b.updated_at);
         return oa !== ob ? oa - ob : a.job_id < b.job_id ? -1 : 1;
       });
-    const head = pending[0];
+
+  /** Next publish_pending job (build order), or null; logs (once per job) when it has to wait for unchecked works. */
+  const nextPublishable = (): JobRequest | null => {
+    const head = pendingPublishes()[0];
     if (!head) return null;
     const wait = unchecked(head.job_id);
     if (wait.length) {
@@ -588,24 +591,10 @@ export async function runWorker(env: QueueEnv, depsIn: WorkerDeps, opts: WorkerO
     return head;
   };
 
-  let publishP: Promise<void> | null = null;
-  const publishOne = async (jobId: string): Promise<void> => {
-    const started = update(jobId, ["publish_pending"], (x) => (x.publish_wait = { ...x.publish_wait, since: x.publish_wait?.since ?? x.updated_at, started_at: isoLocal(now()) }), null);
-    if (!started) return; // cancelled (or otherwise moved) while waiting
-    const workId = started.resolved?.work_id ?? null;
-    const st = readState(env.jobsDir, jobId);
-    let published: { ok: boolean; summary: string; release_id: string | null };
-    if (!workId || isWorkRestricted(env.worksDir, workId)) published = { ok: false, summary: `work ${workId ?? "?"} is Restricted now (held after the build); not published`, release_id: null };
-    else {
-      jlog(jobId, "publish start (S6: production gate open, mode auto; publish lane, one at a time)");
-      appendWorkerLog(env, `publish lane: start ${jobId} (${workId})`, now());
-      try {
-        published = await deps.publish!({ jobId, workId });
-      } catch (e) {
-        published = { ok: false, summary: (e instanceof Error ? e.message : String(e)).slice(0, 500), release_id: null };
-      }
-      appendWorkerLog(env, `publish lane: end ${jobId} ${published.ok ? "ok" : "FAILED"}${published.release_id ? ` release ${published.release_id}` : ""}`, now());
-    }
+  type PublishOutcome = { ok: boolean; summary: string; release_id: string | null };
+
+  /** Shared tail of the publish lane: record the outcome, move the job, notify (publishOne / publishBatch). */
+  const finishPublish = (jobId: string, st: JobState, published: PublishOutcome): void => {
     jlog(jobId, `publish ${published.ok ? "done" : "FAILED"}: ${published.summary}`);
     const fin = published.ok
       ? update(jobId, ["publish_pending"], (x) => ((x.state = "published"), (x.publish_wait = null)), `published (release ${published.release_id})`)
@@ -617,19 +606,98 @@ export async function runWorker(env: QueueEnv, depsIn: WorkerDeps, opts: WorkerO
       notifyJob(env, fin, "completed", completionText(fin, st, publishLine), { work_id: st.work_id, preview: env.siteOut, s4: completionNotice(env.worksDir, st) ?? null, publish: published }, now());
     }
   };
+
+  let publishP: Promise<void> | null = null;
+  const publishOne = async (jobId: string): Promise<void> => {
+    const started = update(jobId, ["publish_pending"], (x) => (x.publish_wait = { ...x.publish_wait, since: x.publish_wait?.since ?? x.updated_at, started_at: isoLocal(now()) }), null);
+    if (!started) return; // cancelled (or otherwise moved) while waiting
+    const workId = started.resolved?.work_id ?? null;
+    const st = readState(env.jobsDir, jobId);
+    let published: PublishOutcome;
+    if (!workId || isWorkRestricted(env.worksDir, workId)) published = { ok: false, summary: `work ${workId ?? "?"} is Restricted now (held after the build); not published`, release_id: null };
+    else {
+      jlog(jobId, "publish start (S6: production gate open, mode auto; publish lane, one at a time)");
+      appendWorkerLog(env, `publish lane: start ${jobId} (${workId})`, now());
+      try {
+        published = await deps.publish!({ jobId, workId });
+      } catch (e) {
+        published = { ok: false, summary: (e instanceof Error ? e.message : String(e)).slice(0, 500), release_id: null };
+      }
+      appendWorkerLog(env, `publish lane: end ${jobId} ${published.ok ? "ok" : "FAILED"}${published.release_id ? ` release ${published.release_id}` : ""}`, now());
+    }
+    finishPublish(jobId, st, published);
+  };
+
+  /**
+   * One publish for several waiting jobs. publishSite rebuilds the whole site from works/ and writes the
+   * per-work release records, so a single build + push publishes every waiting job under one release_id
+   * (each job still gets its own state move and completion notice via finishPublish). A member held since
+   * its build (Restricted / unresolved) is settled individually, exactly as publishOne would; if the shared
+   * publish fails, every member falls back to its own per-job publish instead of failing with the batch.
+   */
+  const publishBatch = async (jobs: JobRequest[]): Promise<void> => {
+    interface Member { jobId: string; st: JobState; workId: string | null }
+    const members: Member[] = [];
+    for (const job of jobs) {
+      const started = update(job.job_id, ["publish_pending"], (x) => (x.publish_wait = { ...x.publish_wait, since: x.publish_wait?.since ?? x.updated_at, started_at: isoLocal(now()) }), null);
+      if (!started) continue; // cancelled (or otherwise moved) while waiting
+      members.push({ jobId: job.job_id, st: readState(env.jobsDir, job.job_id), workId: started.resolved?.work_id ?? null });
+    }
+    const runnable: Member[] = [];
+    for (const m of members) {
+      if (!m.workId || isWorkRestricted(env.worksDir, m.workId)) {
+        finishPublish(m.jobId, m.st, { ok: false, summary: `work ${m.workId ?? "?"} is Restricted now (held after the build); not published`, release_id: null });
+      } else runnable.push(m);
+    }
+    if (!runnable.length) return;
+    const reopen = (m: Member): void => {
+      update(m.jobId, ["publish_pending"], (x) => (x.publish_wait = { ...x.publish_wait, since: x.publish_wait?.since ?? x.updated_at, started_at: null }), null);
+    };
+    if (runnable.length === 1) {
+      reopen(runnable[0]!);
+      await publishOne(runnable[0]!.jobId);
+      return;
+    }
+    const head = runnable[0]!;
+    jlog(head.jobId, `publish batch: ${runnable.length} jobs in one publish (${runnable.map((m) => m.jobId).join(", ")})`);
+    appendWorkerLog(env, `publish lane: batch start ${runnable.map((m) => m.jobId).join(",")}`, now());
+    let published: PublishOutcome;
+    try {
+      published = await deps.publish!({ jobId: head.jobId, workId: head.workId! });
+    } catch (e) {
+      published = { ok: false, summary: (e instanceof Error ? e.message : String(e)).slice(0, 500), release_id: null };
+    }
+    appendWorkerLog(env, `publish lane: batch end ${published.ok ? "ok" : "FAILED"}${published.release_id ? ` release ${published.release_id}` : ""}`, now());
+    if (published.ok) {
+      for (const m of runnable) finishPublish(m.jobId, m.st, published);
+      return;
+    }
+    appendWorkerLog(env, `publish lane: batch failed (${published.summary}); retrying per job`, now());
+    for (const m of runnable) {
+      reopen(m);
+      await publishOne(m.jobId);
+    }
+  };
+
   const publishLane = (): void => {
     if (publishP || !deps.publish || opts.signal?.aborted) return;
     const next = nextPublishable();
     if (!next) return;
+    // Every job already waiting when the lane starts rides the same publish (see publishBatch); jobs that
+    // finish building during the publish join the next round, so a single job is never delayed.
+    const group = pendingPublishes();
     publishP = (async () => {
       try {
-        await publishOne(next.job_id);
+        if (group.length > 1) await publishBatch(group);
+        else await publishOne(next.job_id);
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
-        jlog(next.job_id, `publish lane error: ${msg}`);
-        const f = update(next.job_id, ["publish_pending"], (x) => ((x.state = "built"), (x.publish_wait = null), (x.error = `publish lane error: ${msg}`)), `publish lane error: ${msg}`);
-        summary.processed.push({ job_id: next.job_id, state: "built" });
-        if (f) notifyJob(env, f, "completed", `完了: ${f.job_id}「${titleOf(f)}」（ビルド済み）。公開段でエラー（${msg}）。sfsh publish で再試行できます`, { error: msg }, now());
+        for (const j of group) {
+          jlog(j.job_id, `publish lane error: ${msg}`);
+          const f = update(j.job_id, ["publish_pending"], (x) => ((x.state = "built"), (x.publish_wait = null), (x.error = `publish lane error: ${msg}`)), `publish lane error: ${msg}`);
+          summary.processed.push({ job_id: j.job_id, state: "built" });
+          if (f) notifyJob(env, f, "completed", `完了: ${f.job_id}「${titleOf(f)}」（ビルド済み）。公開段でエラー（${msg}）。sfsh publish で再試行できます`, { error: msg }, now());
+        }
       } finally {
         deliverLocal();
       }

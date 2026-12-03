@@ -8,6 +8,7 @@ import { robotsForStatus, type RobotsPolicy } from "./robots.ts";
 import { loadSourceTiers, resolveTier, siteKey, type SourceTierEntry } from "./tiers.ts";
 import { hasPrivateAddress, httpUrl, localIso, normalizeUrl, sourceIdFor } from "./url.ts";
 import { wallLeftMs } from "../wallClock.ts";
+import { stageWidth } from "../../util/parallel.ts";
 
 export { loadDenylist, isDenied } from "./denylist.ts";
 export type { Denylist, DenylistConfig } from "./denylist.ts";
@@ -29,6 +30,10 @@ export interface FetcherOptions {
   /** Observation hook (tests): called right before each HTTP request is sent, with the client-side send time
    *  (the same Date.now() value the politeness interval is computed from). */
   onRequest?: (url: string, sentAtMs: number) => void;
+  /** Max candidates of one batch fetched concurrently across DIFFERENT hosts (same host stays serial).
+   *  Defaults to the "search" stage width of harness/config/parallel.json. Results are identical to the
+   *  serial run either way (ordered budget claims + ordered content-hash commits, see run()). */
+  concurrency?: number;
 }
 
 class Skipped extends Error {
@@ -73,10 +78,28 @@ export function createFetcher(opts: FetcherOptions = {}): Fetcher {
   const tiers = loadSourceTiers(opts.sourceTiers);
   const timeoutMs = opts.timeoutMs ?? 20_000;
   if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) throw new TypeError("timeoutMs must be positive");
+  if (opts.concurrency !== undefined && (!Number.isFinite(opts.concurrency) || opts.concurrency < 1)) throw new TypeError("concurrency must be a positive number");
+  const laneLimit = Math.max(1, Math.floor(opts.concurrency ?? stageWidth("search")));
   const robotsCache = new Map<string, Promise<RobotsPolicy>>();
   const lastRequest = new Map<string, number>();
-  // Serialize batches, including concurrent callers, for budget/politeness determinism.
+  // Serialize batches, including concurrent callers, for budget/politeness determinism. Within one batch,
+  // candidates on different hosts run concurrently (per-host lanes); the batch result is still identical
+  // to the serial run (see the ordered gates in run()).
   let queue = Promise.resolve();
+
+  // Per-host send lock: the politeness wait and the send stamp are atomic per host, so concurrent lanes
+  // (including a cross-host redirect landing on a busy host) can never send two requests to one host
+  // inside the politeness interval. The lock is held while the response is consumed, exactly like the
+  // old fully-serial order; it never waits on another candidate, so it cannot deadlock.
+  const hostChains = new Map<string, Promise<void>>();
+  async function withHostSendLock<T>(host: string, fn: () => Promise<T>): Promise<T> {
+    const prev = hostChains.get(host) ?? Promise.resolve();
+    let release!: () => void;
+    const cur = new Promise<void>((res) => { release = res; });
+    hostChains.set(host, prev.then(() => cur, () => cur));
+    await prev.catch(() => undefined);
+    try { return await fn(); } finally { release(); }
+  }
 
   async function polite(url: URL): Promise<void> {
     const last = lastRequest.get(url.hostname);
@@ -101,20 +124,22 @@ export function createFetcher(opts: FetcherOptions = {}): Fetcher {
   }
 
   async function request<T>(url: URL, consume: (response: Response) => Promise<T>, beforeGet?: () => void): Promise<T> {
-    await polite(url);
-    beforeGet?.();
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(new Error(`Request timed out after ${timeoutMs} ms`)), timeoutMs);
-    try {
-      const sentAt = Date.now();
-      lastRequest.set(url.hostname, sentAt);
-      opts.onRequest?.(url.href, sentAt);
-      const response = await fetch(url, {
-        redirect: "manual", signal: controller.signal,
-        headers: { "User-Agent": USER_AGENT, Accept: "text/html,text/plain;q=0.9" },
-      });
-      return await consume(response);
-    } finally { clearTimeout(timer); }
+    return withHostSendLock(url.hostname, async () => {
+      await polite(url);
+      beforeGet?.();
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(new Error(`Request timed out after ${timeoutMs} ms`)), timeoutMs);
+      try {
+        const sentAt = Date.now();
+        lastRequest.set(url.hostname, sentAt);
+        opts.onRequest?.(url.href, sentAt);
+        const response = await fetch(url, {
+          redirect: "manual", signal: controller.signal,
+          headers: { "User-Agent": USER_AGENT, Accept: "text/html,text/plain;q=0.9" },
+        });
+        return await consume(response);
+      } finally { clearTimeout(timer); }
+    });
   }
 
   async function robots(url: URL, ctx: FetchContext): Promise<RobotsPolicy> {
@@ -157,11 +182,29 @@ export function createFetcher(opts: FetcherOptions = {}): Fetcher {
       || !Number.isFinite(ctx.budget.limits.wallMs) || ctx.budget.limits.wallMs < 0) {
       throw new TypeError("Invalid FetchContext: absolute workDir and finite nonnegative budget values required");
     }
-    const result: FetchBatchResult = { cards: [], decisions: [], gaps: [] };
     const seen = new Set(ctx.existing.map((card) => card.source_id));
     const hashes = new Set(ctx.existing.map((card) => card.content_hash));
-    for (const candidate of candidates) {
+    const outcomes: { card: SourceCard | null; decision: FetchDecision }[] = new Array(candidates.length);
+    // Ordered gates: budget claims and content-hash commits resolve strictly in candidate order, so the
+    // per-host concurrency below changes WHEN bytes arrive, never WHICH candidates win the fetch budget
+    // or a content-hash dedupe — the batch result is identical to the old fully-serial run. A gate is
+    // settled by its owner (on claim / on commit) or, for candidates that never get that far, in the
+    // owner's finally block, so a skipped or failed candidate never blocks the line behind it.
+    const makeGate = () => {
+      const resolvers: (() => void)[] = [];
+      const gates = candidates.map((_, i) => new Promise<void>((res) => { resolvers[i] = res; }));
+      return {
+        wait: async (i: number): Promise<void> => { if (i > 0) await gates[i - 1]; },
+        settle: (i: number): void => { resolvers[i]?.(); },
+      };
+    };
+    const claimGate = makeGate();
+    const commitGate = makeGate();
+
+    const processCandidate = async (index: number): Promise<void> => {
+      const candidate = candidates[index]!;
       const decision: FetchDecision = { url: candidate.url, origin: candidate.origin, decision: "network_error", at: localIso(ctx.now?.() ?? new Date()) };
+      let card: SourceCard | null = null;
       let target: URL | undefined;
       let attempted = false;
       try {
@@ -177,6 +220,8 @@ export function createFetcher(opts: FetcherOptions = {}): Fetcher {
           await guard(target, ctx);
           checkBudget(ctx, !attempted);
           if (!(await robots(target, ctx)).allowed(target.href)) throw new Skipped("robots_disallowed", "robots.txt disallows this URL or could not be safely retrieved");
+          // First GET only: wait for my budget-claim turn (earlier candidates claim or waive first).
+          if (hop === 0) await claimGate.wait(index);
           const response = await request(target, async (response) => {
             decision.status = response.status;
             if (REDIRECTS.has(response.status)) {
@@ -199,7 +244,7 @@ export function createFetcher(opts: FetcherOptions = {}): Fetcher {
           }, () => {
             // Check again after robots and politeness waits, immediately before GET.
             checkBudget(ctx, !attempted);
-            if (!attempted) { ctx.budget.fetchesUsed++; attempted = true; }
+            if (!attempted) { ctx.budget.fetchesUsed++; attempted = true; claimGate.settle(index); }
           });
           if (response.redirect !== null) {
             if (hop === 5) throw new Skipped("http_error", "More than 5 redirects", decision.status);
@@ -211,41 +256,85 @@ export function createFetcher(opts: FetcherOptions = {}): Fetcher {
             ? { title: candidate.title ?? target.hostname, publisher: target.hostname, text: html.trim().slice(0, 60_000) }
             : extractMainText(html, target.href);
           const contentHash = "sha256:" + createHash("sha256").update(extracted.text).digest("hex");
-          if (hashes.has(contentHash)) throw new Skipped("duplicate", "Extracted content hash already exists in this work or batch");
-          const rawTextPath = `research/raw/${sid}.txt`;
-          const card: SourceCard = {
-            source_id: sid, url: normalized, final_url: target.href, title: extracted.title || candidate.title || target.href,
-            publisher: extracted.publisher, domain: target.hostname, site_key: siteKey(target.hostname),
-            ...resolveTier(target.href, candidate, tiers), fetched_at: localIso(ctx.now?.() ?? new Date()),
-            content_hash: contentHash, raw_text_path: rawTextPath, text_chars: extracted.text.length, excerpts: [], origin: candidate.origin,
-          };
-          const htmlPath = join(ctx.workDir, "research", "raw", `${sid}.html`);
-          const textPath = join(ctx.workDir, rawTextPath);
-          await mkdir(join(ctx.workDir, "research", "raw"), { recursive: true });
+          // Commit in candidate order: the earliest candidate with a given content hash wins, exactly
+          // as in the serial run; a later duplicate writes no files and creates no card.
+          await commitGate.wait(index);
           try {
-            await writeFile(htmlPath, html, "utf8");
-            await writeFile(textPath, extracted.text, "utf8");
-          } catch (error) {
-            await Promise.allSettled([unlink(htmlPath), unlink(textPath)]);
-            throw error;
-          }
-          hashes.add(contentHash);
-          result.cards.push(card);
-          decision.decision = "fetched";
+            if (hashes.has(contentHash)) throw new Skipped("duplicate", "Extracted content hash already exists in this work or batch");
+            const rawTextPath = `research/raw/${sid}.txt`;
+            const built: SourceCard = {
+              source_id: sid, url: normalized, final_url: target.href, title: extracted.title || candidate.title || target.href,
+              publisher: extracted.publisher, domain: target.hostname, site_key: siteKey(target.hostname),
+              ...resolveTier(target.href, candidate, tiers), fetched_at: localIso(ctx.now?.() ?? new Date()),
+              content_hash: contentHash, raw_text_path: rawTextPath, text_chars: extracted.text.length, excerpts: [], origin: candidate.origin,
+            };
+            const htmlPath = join(ctx.workDir, "research", "raw", `${sid}.html`);
+            const textPath = join(ctx.workDir, rawTextPath);
+            await mkdir(join(ctx.workDir, "research", "raw"), { recursive: true });
+            try {
+              await writeFile(htmlPath, html, "utf8");
+              await writeFile(textPath, extracted.text, "utf8");
+            } catch (error) {
+              await Promise.allSettled([unlink(htmlPath), unlink(textPath)]);
+              throw error;
+            }
+            hashes.add(contentHash);
+            card = built;
+            decision.decision = "fetched";
+          } finally { commitGate.settle(index); }
           break;
         }
       } catch (error) {
         decision.decision = error instanceof Skipped ? error.kind : "network_error";
         decision.detail = error instanceof Error ? error.message : String(error);
         if (error instanceof Skipped && error.status !== undefined) decision.status = error.status;
+      } finally {
+        claimGate.settle(index);
+        commitGate.settle(index);
       }
       decision.get_issued = attempted;
       if (ctx.jobId) decision.job_id = ctx.jobId;
+      outcomes[index] = { card, decision };
+    };
+
+    // Per-host lanes: candidates sharing a hostname (the politeness domain) stay serial in input order;
+    // lanes for different hosts run concurrently, bounded by laneLimit. Same-URL duplicates share a
+    // lane, so the seen-set prologue above keeps its serial semantics where it matters.
+    const laneKeyOf = (c: Candidate): string => {
+      try { return httpUrl(normalizeUrl(httpUrl(c.url).href)).hostname; } catch { return ""; }
+    };
+    const lanes = new Map<string, number[]>();
+    candidates.forEach((c, i) => {
+      const key = laneKeyOf(c) || `invalid-${i}`;
+      const arr = lanes.get(key);
+      if (arr) arr.push(i); else lanes.set(key, [i]);
+    });
+    let activeLanes = 0;
+    const laneWaiters: (() => void)[] = [];
+    const acquireLane = async (): Promise<void> => {
+      if (activeLanes >= laneLimit) await new Promise<void>((res) => laneWaiters.push(res));
+      else activeLanes++;
+    };
+    const releaseLane = (): void => {
+      const next = laneWaiters.shift();
+      if (next) next(); else activeLanes--;
+    };
+    await Promise.all([...lanes.values()].map(async (idxs) => {
+      await acquireLane();
+      try { for (const i of idxs) await processCandidate(i); }
+      finally { releaseLane(); }
+    }));
+
+    // Assemble in candidate order — identical to the serial run's result.
+    const result: FetchBatchResult = { cards: [], decisions: [], gaps: [] };
+    for (let i = 0; i < candidates.length; i++) {
+      const { card, decision } = outcomes[i]!;
+      if (card) result.cards.push(card);
       result.decisions.push(decision);
       // §1.3-5 / P-1: every skipped URL is a gap, never a job-level exception.
       if (decision.decision !== "fetched" && decision.decision !== "duplicate") {
         result.gaps.push({ kind: decision.decision === "budget_exceeded" ? "budget_exhausted" : "fetch_skipped",
-          url: candidate.url, detail: `${decision.decision}: ${decision.detail ?? "URL skipped"}`, at: decision.at });
+          url: candidates[i]!.url, detail: `${decision.decision}: ${decision.detail ?? "URL skipped"}`, at: decision.at });
       }
     }
     return result;
