@@ -123,3 +123,16 @@
 }
 .essence + .essence::before { content: none; }
 .site-footer::before { margin-block-end: var(--space-s); }
+
+/* ---------- tts player buttons (16x16 icons in the button's icon span; text label stays) ---------- */
+.tts-btn .tts-btn__icon {
+  flex: none;
+  width: 16px; height: 16px;
+  background-repeat: no-repeat; background-size: 16px 16px; background-position: center;
+  image-rendering: pixelated;
+}
+.tts-play .tts-btn__icon { background-image: url("pixel/icon-tts-play.png"); }
+.tts-pause .tts-btn__icon { background-image: url("pixel/icon-tts-pause.png"); }
+.tts-stop .tts-btn__icon { background-image: url("pixel/icon-tts-stop.png"); }
+.tts-bgm .tts-btn__icon { background-image: url("pixel/icon-tts-bgm.png"); }
+.tts-follow .tts-btn__icon { background-image: url("pixel/icon-tts-follow.png"); }

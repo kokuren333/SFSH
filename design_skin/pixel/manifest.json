@@ -831,6 +831,163 @@
       "bytes": 189
     },
     {
+      "name": "icon-tts-play",
+      "file": "png/icon-tts-play.png",
+      "group": "icon",
+      "width": 16,
+      "height": 16,
+      "use": "読み上げの再生",
+      "display_scales": [
+        1,
+        2
+      ],
+      "method": "cybersprite",
+      "method_detail": "grid authored in src/assets.py; painted with CyberSprite op draw_rows, validated and exported (indexed PNG) by CyberSprite",
+      "cybersprite_project": "src/csprite/icon-tts-play.csprite",
+      "validation": {
+        "ok": true,
+        "error": 0,
+        "warning": 0,
+        "info": 2
+      },
+      "issues": [
+        "Q-PAL-02",
+        "Q-PIX-02"
+      ],
+      "export": {
+        "validation_ok": true,
+        "verified": true,
+        "revision": 1,
+        "sha256": "3890f09c981c36db5df6c8c4a39afad2c03086c3076c19a39c2eb461021c3cc2"
+      },
+      "bytes": 168
+    },
+    {
+      "name": "icon-tts-pause",
+      "file": "png/icon-tts-pause.png",
+      "group": "icon",
+      "width": 16,
+      "height": 16,
+      "use": "読み上げの一時停止",
+      "display_scales": [
+        1,
+        2
+      ],
+      "method": "cybersprite",
+      "method_detail": "grid authored in src/assets.py; painted with CyberSprite op draw_rows, validated and exported (indexed PNG) by CyberSprite",
+      "cybersprite_project": "src/csprite/icon-tts-pause.csprite",
+      "validation": {
+        "ok": true,
+        "error": 0,
+        "warning": 0,
+        "info": 1
+      },
+      "issues": [
+        "Q-PAL-02"
+      ],
+      "export": {
+        "validation_ok": true,
+        "verified": true,
+        "revision": 1,
+        "sha256": "c29ea3fe3ceb6c6fe57c419c1054f77d6d94381e283fa47bbec634e3545b7dfd"
+      },
+      "bytes": 150
+    },
+    {
+      "name": "icon-tts-stop",
+      "file": "png/icon-tts-stop.png",
+      "group": "icon",
+      "width": 16,
+      "height": 16,
+      "use": "読み上げの停止",
+      "display_scales": [
+        1,
+        2
+      ],
+      "method": "cybersprite",
+      "method_detail": "grid authored in src/assets.py; painted with CyberSprite op draw_rows, validated and exported (indexed PNG) by CyberSprite",
+      "cybersprite_project": "src/csprite/icon-tts-stop.csprite",
+      "validation": {
+        "ok": true,
+        "error": 0,
+        "warning": 0,
+        "info": 1
+      },
+      "issues": [
+        "Q-PAL-02"
+      ],
+      "export": {
+        "validation_ok": true,
+        "verified": true,
+        "revision": 1,
+        "sha256": "239ebac4fe4dd64f593e78db6b2813b16c3bdf23ec7ce89fce8ac2266c17b929"
+      },
+      "bytes": 146
+    },
+    {
+      "name": "icon-tts-follow",
+      "file": "png/icon-tts-follow.png",
+      "group": "icon",
+      "width": 16,
+      "height": 16,
+      "use": "現在位置へ（読み上げ中の文へ移動）",
+      "display_scales": [
+        1,
+        2
+      ],
+      "method": "cybersprite",
+      "method_detail": "grid authored in src/assets.py; painted with CyberSprite op draw_rows, validated and exported (indexed PNG) by CyberSprite",
+      "cybersprite_project": "src/csprite/icon-tts-follow.csprite",
+      "validation": {
+        "ok": true,
+        "error": 0,
+        "warning": 0,
+        "info": 1
+      },
+      "issues": [
+        "Q-PAL-02"
+      ],
+      "export": {
+        "validation_ok": true,
+        "verified": true,
+        "revision": 1,
+        "sha256": "7159d367c5588eeaad5174d20baa3b4a4ff1d9442a935b6894d02e734ce406b4"
+      },
+      "bytes": 157
+    },
+    {
+      "name": "icon-tts-bgm",
+      "file": "png/icon-tts-bgm.png",
+      "group": "icon",
+      "width": 16,
+      "height": 16,
+      "use": "BGM のオン／オフ",
+      "display_scales": [
+        1,
+        2
+      ],
+      "method": "cybersprite",
+      "method_detail": "grid authored in src/assets.py; painted with CyberSprite op draw_rows, validated and exported (indexed PNG) by CyberSprite",
+      "cybersprite_project": "src/csprite/icon-tts-bgm.csprite",
+      "validation": {
+        "ok": true,
+        "error": 0,
+        "warning": 0,
+        "info": 2
+      },
+      "issues": [
+        "Q-PAL-02",
+        "Q-PIX-02"
+      ],
+      "export": {
+        "validation_ok": true,
+        "verified": true,
+        "revision": 1,
+        "sha256": "da26967f980b57295a2c8a88024fcb1e13d38ce3c7f2a14b8bb0ff61c6c49eda"
+      },
+      "bytes": 171
+    },
+    {
       "name": "type-provisional",
       "file": "png/type-provisional.png",
       "group": "type",
@@ -1041,7 +1198,7 @@
       "bytes": 1236
     }
   ],
-  "total_bytes": 7212,
+  "total_bytes": 8004,
   "budget_bytes": 307200,
   "within_budget": true
 }
