@@ -332,7 +332,11 @@ export interface PublicBookNode {
   answer?:string|null;
   grade:Grade; epistemic:Epistemic; source_refs:string[];
 }
+export interface PublicFactCheck {
+  claim_id:string; text:string; status:"verified"|"book_only"|"conflict"; book_source_ids:string[]; external_source_ids:string[];
+}
 export interface PublicBook {
+  fact_checks?:PublicFactCheck[];
   nodes:PublicBookNode[];
   edges:{id:string;from:string;to:string;relation:string;grade:Grade;source_refs:string[]}[];
   pages:{module:string;slug:string;label:string;blocks:TextBlock[]}[];

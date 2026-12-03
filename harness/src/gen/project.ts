@@ -656,6 +656,7 @@ export function buildProjection(inp: ProjectionInput): { projection: PublicWork;
   const bookNodes = pubNodes.filter(n=>BOOK_TYPES.includes(n.type as never)||n.type==="BookTopic") as BookNode[];
   if (bookNodes.length || nkg.work.kind === "nonfiction") {
     pw.book = {
+      ...(nkg.fact_checks ? {fact_checks:nkg.fact_checks.map(({claim_id,text,status,book_source_ids,external_source_ids})=>({claim_id,text,status,book_source_ids,external_source_ids}))}:{}),
       nodes:bookNodes.map(n=>({id:n.id,module:n.module,type:n.type,label:n.label,summary:n.summary??null,stance:n.stance,section:n.section,...(n.type==="Term"?{reading:n.reading??null}:n.type==="ChapterIssue"?{question:n.question??null,answer:n.answer??null}:{}),grade:n.meta.confidence.grade,epistemic:n.meta.epistemic,source_refs:include(n)})),
       edges:pubEdges.filter(e=>e.type==="ArgumentLink"||e.type==="ConceptLink").map(e=>({id:e.id,from:e.from,to:e.to,relation:(e as import("../nkg/types.ts").BookEdge).relation,grade:e.meta.confidence.grade,source_refs:include(e)})),
       pages:BOOK_MENU.filter(m=>nkg.work.module_selection.some(s=>s.module===m.module&&s.enabled)).map(m=>({module:m.module,slug:m.slug,label:m.label,blocks:[]})),
@@ -765,6 +766,7 @@ export function buildProjection(inp: ProjectionInput): { projection: PublicWork;
   });
   pw.pages.quiz = quiz;
 
+  for (const f of nkg.fact_checks ?? []) for (const id of [...f.book_source_ids,...f.external_source_ids]) referenced.add(id);
   // ---- sources: only those referenced by included elements, card order ----
   const sources: PublicSource[] = srcOrder
     .filter((sid) => referenced.has(sid))

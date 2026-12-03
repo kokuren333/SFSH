@@ -388,6 +388,7 @@ export function buildNkgSchema(): Json {
     additionalProperties: false,
     required: ["schema_version", "work", "sources", "nodes", "edges", "gaps"],
     properties: {
+      fact_checks: { type: "array", items: { type: "object", additionalProperties: false, required: ["claim_id","text","kinds","status","book_source_ids","external_source_ids","evidence"], properties: { claim_id: str(), text: str(), kinds: {type:"array",items:str()}, status: {enum:["verified","book_only","conflict"]}, book_source_ids:{type:"array",items:str()}, external_source_ids:{type:"array",items:str()}, evidence:{type:"array",items:{type:"object",additionalProperties:false,required:["source_id","offset","length"],properties:{source_id:str(),offset:{type:"integer",minimum:0},length:{type:"integer",minimum:1}}}} } } },
       schema_version: { const: "1.0" },
       work: ref("work"),
       sources: { type: "array", items: ref("source") },

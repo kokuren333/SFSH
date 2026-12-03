@@ -52,6 +52,7 @@ const PLOT_NODE_FIELDS: Record<string, Spec> = {
 export const PUBLIC_WORK_SPEC: Spec = obj({
   schema: { literal: "sfsh-public/1" },
   book: opt(obj({
+    fact_checks: opt(arr(obj({claim_id:S,text:S,status:en("verified","book_only","conflict"),book_source_ids:arr(S),external_source_ids:arr(S)}))),
     nodes: arr(obj({id:S,module:S,type:S,label:S,summary:nul(S),stance:en("author_claim","fact","harness_interpretation"),section:nul(S),reading:opt(nul(S)),question:opt(nul(S)),answer:opt(nul(S)),grade:GRADE,epistemic:EPISTEMIC,source_refs:arr(S)})),
     edges: arr(obj({id:S,from:S,to:S,relation:S,grade:GRADE,source_refs:arr(S)})),
     pages: arr(obj({module:S,slug:S,label:S,blocks:arr(TEXT_BLOCK)}))

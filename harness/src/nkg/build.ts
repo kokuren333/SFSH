@@ -1,3 +1,5 @@
+import { FACTCHECK_FILE, type FactCheckFile } from "../research/factcheck.ts";
+import { isSpecialist } from "../research/specialist.ts";
 import { BOOK_GROUPS } from "./elements.ts";
 import { readWork } from "../works/store.ts";
 /**
@@ -734,6 +736,7 @@ export async function assembleNkg(ctx: StageContext): Promise<StageResult> {
   }
 
   const nkg: Nkg = {
+    ...(isSpecialist(ctx.workDir)?{fact_checks:readJson<FactCheckFile>(ctx.workDir,FACTCHECK_FILE,{targets:[],excluded:[]}).targets}:{}),
     schema_version: "1.0",
     work: buildWork(ctx, inp, phases),
     sources: inp.cards.map(toNkgSource),

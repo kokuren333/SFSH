@@ -1,3 +1,4 @@
+import { checkFactChecks } from "./factcheck.ts";
 /**
  * AMENDMENT 15 (BRIEF §14, 2026-11-23 19:14): requirement conformance — deterministic checks of the *shape* of a work
  * before it is published, after S4 autocheck.
@@ -398,15 +399,16 @@ function evalRights(inp: EvalInput, mode: ConformanceMode): ItemResult {
   if (!inp.rightsFromReport) return { item: "rights", mode, status: "not_measured", goal, measured: {}, shortfalls: [], actions: [], note: "外部の候補ファイル（この実行の check/report.json がない）" };
   const r = readJsonOr<{ a1?: { residual_after_fix?: number; detected?: unknown[] }; a2?: { residual_after_fix?: number; detected?: unknown[] } } | null>(path.join(inp.workDir, "check", "report.json"), null);
   if (!r) return { item: "rights", mode, status: "shortfall", goal, measured: {}, shortfalls: ["自動確認（A-1／A-2）の記録 check/report.json がない"], actions: [] };
+  const verification = checkFactChecks(inp.workDir, inp.candidate);
   const a1 = r.a1?.residual_after_fix ?? 0;
   const a2 = r.a2?.residual_after_fix ?? 0;
   return {
     item: "rights",
     mode,
-    status: a1 + a2 === 0 ? "pass" : "shortfall",
+    status: a1 + a2 === 0 && !verification.length ? "pass" : "shortfall",
     goal,
     measured: { a1_detected: r.a1?.detected?.length ?? 0, a1_residual: a1, a2_detected: r.a2?.detected?.length ?? 0, a2_residual: a2 },
-    shortfalls: a1 + a2 === 0 ? [] : [`A-1／A-2 の残り ${a1 + a2}`],
+    shortfalls: [...(a1 + a2 === 0 ? [] : [`A-1／A-2 の残り ${a1 + a2}`]),...verification],
     actions: [],
   };
 }

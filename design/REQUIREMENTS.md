@@ -881,3 +881,9 @@ AMENDMENT 08（2026-11-23 10:07 本人指示）により、ハーネス本体（
 - `genre_profiles.json` の `profiles.specialist.specialist_modules` は専門書専用の拡張キー。B12 用語、B13 概念関係、B14 手順、B15 判断基準、B16 数値基準、B17 章ごとの論点マップを既存 BKG に加える。既存 `always_on` / `selectable` / `add` と一般書・物語の選択は維持する。専門書のページ査読は増えた素材に合わせ最大600秒（通常は180秒）とする。旧コードは拡張キーを無視する（2096049 で実読込試験）。P3 の factcheck と予算・配分はこの実装に含めない。
 - 各要素は既存と同じ出典・信頼度・作成者/査読者・stance を持つ。用語は label（表記）、summary（自分の言葉の定義・初出文脈）、section（確認済み章/論点）、reading（表記・文脈から確定する読み上げ用かなメタデータ、多義読みが決まらない場合は null）で保存し、P1 の NKG 確定読み収集へ渡す。章ごとの ChapterIssue は section / question / answer を持ち、複数章を部全体に束ねない。問い・答えは確認できる公開資料からだけ再構成し、目次から本文の答えを推測しない。
 - `glossary/` と `chapter-map/` は既存の書籍ページ執筆・査読・投影・出典集約経路を使う。用語の読みはノードから機械表示する。上部は既存の書籍ページと同じ、書誌情報 → 読み上げ → 補助ページ導線 → 出典・留保 → 要旨の順。根拠のない要素は埋めず、空ページと NKG gap に残す。引用ゼロ、節ごとの認識区分、textbook / lang-ja の書き方を維持する。
+
+### A20 P3: 専門書の事実調査と調査配分
+- identify で専門書と確定した nonfiction のみ、genre_profiles.specialist の拡張キー budget / frames / source_hints / supplement_max_calls を適用する。全体既定40検索/60取得と通常段・プロンプトは維持する。専門書の初期予算は80/120、supplement上限6（通常4）。
+- review_r1 の後、fact の前に factcheck を実行する。数字・判断分類・条件分岐・用量禁忌を機械選別し、別モデルが荷重のかかる事実か最終判定する。権威資料は既存の検索イベント検証・robots/denylist/予算を通して取得し、追加40検索/60取得以内から支出する。
+- 対象台帳 nkg/factcheck.json と NKG の fact_checks に verified / book_only / conflict、元出典・裏取り側出典・検証位置を保持する。モデル欠落・取得失敗は book_only。独立した上位tierの取得根拠がない確認/矛盾判定は採用しない。原文の引用は公開しない。
+- 公開ページは状態・双方の出典と未確認/矛盾の留保を機械描画する。conform の常時 enforce の整合性検査（rights）で台帳/NKG/公開状態の欠落・不一致、裏取り根拠なしの確認表示を停止する。言い過ぎ等の意味判断は執筆・別モデル査読で扱う。

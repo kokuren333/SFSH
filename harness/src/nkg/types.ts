@@ -265,6 +265,7 @@ export interface NkgWork {
 }
 
 export interface Nkg {
+  fact_checks?: import("../research/factcheck.ts").FactCheck[];
   schema_version: "1.0";
   work: NkgWork;
   sources: NkgSource[];

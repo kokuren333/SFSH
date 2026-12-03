@@ -13,6 +13,80 @@
     "gaps"
   ],
   "properties": {
+    "fact_checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "claim_id",
+          "text",
+          "kinds",
+          "status",
+          "book_source_ids",
+          "external_source_ids",
+          "evidence"
+        ],
+        "properties": {
+          "claim_id": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "kinds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "status": {
+            "enum": [
+              "verified",
+              "book_only",
+              "conflict"
+            ]
+          },
+          "book_source_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "external_source_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "source_id",
+                "offset",
+                "length"
+              ],
+              "properties": {
+                "source_id": {
+                  "type": "string"
+                },
+                "offset": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "length": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "schema_version": {
       "const": "1.0"
     },

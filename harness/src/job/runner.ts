@@ -1,3 +1,5 @@
+import { runFactcheck } from "../research/factcheck.ts";
+import { applySpecialistBudget, applySpecialistResearch, isSpecialist } from "../research/specialist.ts";
 import { startKana } from "../kana/background.ts";
 import { writeBookPages } from "../gen/book.ts";
 import { parseRange } from "../queue/range.ts";
@@ -34,7 +36,7 @@ import { renameSyncRetry } from "../util/fsRetry.ts";
  * driven by `sfsh job run|resume` and its state lives in logs/jobs/<job_id>.state.json.
  */
 
-export const STAGES = [
+export const PIPELINE_STAGES = [
   "identify",
   // AMENDMENT 12: plot frame first (event-granular synopsis sources), then the analysis frame
   "search_plot",
@@ -44,6 +46,7 @@ export const STAGES = [
   // checks the follow-up claims together with the rest
   "followup",
   "review_r1",
+  "factcheck",
   "modules",
   "phases",
   "fact",
@@ -63,7 +66,10 @@ export const STAGES = [
   // AMENDMENT 15: requirement conformance (shape only) + repair loop; enforce shortfalls → "built, publish held"
   "conform",
 ] as const;
-export type StageName = (typeof STAGES)[number];
+export type StageName = (typeof PIPELINE_STAGES)[number];
+/** Legacy chain remains byte-stable; factcheck is inserted for specialist jobs only. */
+export const STAGES: readonly StageName[] = PIPELINE_STAGES.filter(s => s !== "factcheck");
+export const stagesFor = (st: JobState): readonly StageName[] => st.stages.factcheck ? PIPELINE_STAGES : STAGES;
 
 /** 4.4: automatic retry up to 2 times per stage, then failed. */
 export const MAX_ATTEMPTS = 3;
@@ -331,6 +337,8 @@ function defaultStage(name: Exclude<StageName, "identify">, st: JobState, overri
         const work = workBrief(ctx.workDir);
         return reviewClaims(ctx, { maxRounds: 2, workTitle: work.title, work });
       };
+    case "factcheck":
+      return runFactcheck;
     case "followup":
       return (ctx) => coverageFollowUp(ctx, { work: workBrief(ctx.workDir, ctx.range) });
     case "gapfill":
@@ -495,7 +503,8 @@ export async function runJob(st: JobState, deps: RunnerDeps): Promise<JobState> 
   writeState(deps.jobsDir, st, now());
   log(`run start pid=${process.pid} state=${st.state}`);
 
-  for (const name of STAGES) {
+  for (const name of PIPELINE_STAGES) {
+    if (name === "factcheck" && (!st.work_id || !isSpecialist(path.join(deps.worksDir, st.work_id)))) { delete (st.stages as Partial<typeof st.stages>).factcheck; continue; }
     st.stages[name] ??= { status: "pending", attempts: 0, started_at: null, finished_at: null, duration_ms: null, metrics: {}, warnings: [], error: null };
     const rec = st.stages[name];
     if (rec.status === "done") continue;
@@ -589,6 +598,8 @@ async function runIdentify(st: JobState, deps: RunnerDeps, log: (m: string) => v
   } else {
     st.work_id = r.resolved!.work_id;
     st.resolved = r.resolved;
+    applySpecialistBudget(path.join(deps.worksDir, st.work_id), st.budget);
+    writeBudget(path.join(deps.worksDir, st.work_id), st.budget);
     writeJobBudget(path.join(deps.worksDir, st.work_id), st.job_id, st.budget);
     if (r.notice) log(`notice: ${r.notice}`);
     log(`identify → ${r.resolved!.work_id} (${r.resolved!.method}, ${r.resolved!.title_status})`);
@@ -613,6 +624,7 @@ async function runStage(name: Exclude<StageName, "identify">, st: JobState, deps
     frames: deps.frames,
     reviewRounds: deps.reviewRounds,
   };
+  applySpecialistResearch(ctx);
   const fn = deps.stageOverrides?.[name] ?? defaultStage(name, st, deps.stageOverrides);
   const r = await fn(ctx);
   writeBudget(workDir, st.budget);

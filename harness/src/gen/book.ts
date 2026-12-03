@@ -82,6 +82,7 @@ export function bookPagePrompts(pw:PublicWork,p:BookMenuPage,pages:BookMenuPage[
     '- based_on は下の公開ノード ID 必須。',
     '- 章番号は section で確認できたものだけを使い、推定しない。このページの議論の章の対応が素材の section で確認できないときは、その断りを本文の途中や冒頭に書かず、最後の節の最後の段落の末尾に「ここでの並びは本の章の順ではなく、論点の順です。」の趣旨の 1 文だけを置く（要件書の「章番号が不明なら論点順と表示する」。断り書きは本文の後ろに回す）。',
     '- BKG・ノード・内部ID・素材の処理・ページの作り方について説明しない。方法論や制作説明で節を埋めない。',
+    ...(pw.book?.fact_checks ? ['- 専門書の荷重のかかる事実の裏取り状態を厳守する。book_only の数値・基準を実証済み/裏取り済みと断定しない。conflict は双方の根拠の食い違いを残し、結論を断定しない。状態表示・出典リンクはプログラムが描画する。本文に独自の確認バッジを作らない。'] : []),
     ...layout,
   ].join('\n');
   const values=(kind?:string):WritingValues=>({sentenceEnding:`${SFSH_SENTENCE_ENDING}（です・ます調）`,language:SFSH_OUTPUT_LANGUAGE,...(kind?{kind}:{}),lengthTarget:BOOK_LENGTH_TARGET,format:['本文の形式: 連続した散文（paragraphs は段落ごと）']});
@@ -107,7 +108,7 @@ ${refGroups.join('\n\n')}`:''}`;
 ${materialNodes}
 
 # 論証・概念のリンク
-${JSON.stringify(links)}`;
+${JSON.stringify(links)}${pw.book?.fact_checks?`\n\n# 荷重のかかる事実の裏取り状態（引用なし）\n${JSON.stringify(pw.book.fact_checks)}`:""}`;
   const writeFragment=fiction?null:loadWritingFragment('write.textbook.ja.md');
   const reviewFragment=fiction?null:loadWritingFragment('review.ja.md');
   const reviewRules=[

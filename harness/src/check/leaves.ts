@@ -98,6 +98,7 @@ function isFreeTextKind(path: readonly Seg[]): boolean {
  */
 export function inA1Scope(path: readonly Seg[]): boolean {
   const top = path[0];
+  if (top === "book" && path[1] === "fact_checks") return path.at(-1) === "text";
   if (top === "sources" || top === "work" || top === "schema") return false;
   const k = lastKey(path);
   if (k === null) return false;
@@ -143,6 +144,8 @@ export function authorIndex(nkg: Nkg | null): AuthorIndex {
 
 export function authorOf(root: unknown, path: readonly Seg[], idx: AuthorIndex): { element_id: string | null; author: Author; basis: AuthorBasis } {
   const element_id = elementIdOf(root, path);
+  // A20 verification text is the unchanged, reviewed Luna claim; state/IDs are deterministic metadata.
+  if (path[0] === "book" && path[1] === "fact_checks") return { element_id, author: "luna", basis: "nkg" };
   if (isPageText(path)) return { element_id, author: "haiku", basis: "pages" };
   const a = element_id ? idx.get(element_id) : undefined;
   if (a) return { element_id, author: a, basis: "nkg" };

@@ -143,3 +143,9 @@ node harness/probes/m5_bare_check.ts          # bare の独立検査（コミッ
 本番公開を伴わないサンプルは `sfsh job run --work "著者 題名 版 出版社 年" --medium book --job-id <id> --until conform` で実行し、`sfsh build --out <ローカル出力先>` で HTML を作る。`job run` の stage table に publish はなく、`build` もリモート操作を持たない。queue worker / publish / push は使わない。追加の保護として実走用 worktree の `harness/config/publish.json` の `production_enabled` を false にする（本番設定としてコミットしない）。
 
 判定は `work.json` の `specialist`、有効モジュールは `nkg/module_selection.json`、用語の確定読みは `nkg/nkg.json` の Term.reading、章の問いと答えは ChapterIssue.section / summary で確認する。所要時間・検索/取得数は `logs/jobs/<id>.state.json` に記録される。情報不足はモデルの記憶で埋めない。P3 の追加調査・予算切替・factcheck はまだ実装していない。
+
+### A20 P3: 専門書 factcheck
+- `job run/resume --until conform` までで検証する。公開やpushは別の明示指示が必要。
+- `nkg/factcheck.json`（最終対象/除外）、`nkg/nkg.json` の fact_checks、`gen/public.json` の book.fact_checks と、段の対象数/3状態/検索取得 metrics を照合する。通常ジョブには factcheck 段の状態を追加しない。
+- 検証失敗/未処理は本の記述のみ。verified/conflict は独立した T1/T2 の取得済み根拠がある場合だけ。conform の rights.shortfalls に factcheck: がある場合は保存/投影の整合性を修復し、モデル判定だけを理由に公開を止めない。
+- SFMH の型別起点と調査順（日本GL→一次研究→国際GL、薬剤はPMDA/添付文書を優先）を検索ヒントに流用し、SFMHのテーマ全体調査は複製しない。

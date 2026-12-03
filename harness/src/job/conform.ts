@@ -1,3 +1,4 @@
+import { factCheckAdvisories } from "../check/factcheck.ts";
 /**
  * AMENDMENT 15: the `conform` stage — after S4 autocheck, before the build / publish.
  *
@@ -242,6 +243,8 @@ export async function runConform(ctx: StageContext, opts: ConformOptions): Promi
   // blocking items left without a recorded reason (loop guard) get one
   for (const it of blockingOf(ev.items)) if (!unrepairable.has(it.item)) unrepairable.set(it.item, `修復の上限 ${cfg.items[it.item].repair_max} 回に達した`);
   for (const k of [...unrepairable.keys()]) if (!blockingOf(ev.items).some((i) => i.item === k)) unrepairable.delete(k);
+  const wordingAdvisories=factCheckAdvisories(readPublic(ctx.workDir));
+  warnings.push(...wordingAdvisories);
   const final = report(outcome);
   const outputs = [writeReport(ctx.workDir, final)];
   const now = ctx.now();
@@ -254,6 +257,7 @@ export async function runConform(ctx: StageContext, opts: ConformOptions): Promi
   ctx.log(`conform: outcome=${outcome} repairs=${repairs.length} ${final.notice[0] ?? ""}`);
   const metrics: Record<string, number | string> = {
     outcome,
+    ...(wordingAdvisories.length?{factcheck_advisories:wordingAdvisories.length}:{}),
     repairs: repairs.length,
     repair_actions: repairs.map((r) => r.action).join(",") || "none",
     blocking: final.blocking.join(",") || "none",
