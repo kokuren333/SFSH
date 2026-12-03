@@ -1,3 +1,4 @@
+import { maskMath } from '../../../site/src/math-spans.ts';
 /**
  * WS-7 writing checks WA-1..WA-4 (record only; never blocking). Pure functions, no model calls.
  *
@@ -81,7 +82,7 @@ const SPLIT = /(?<=[。！？])|\n/;
 
 /** Sentences: split after 。！？ and at line breaks, trimmed, empty pieces dropped (SFMH split_sentences). */
 export function splitWaSentences(text: string): string[] {
-  return (text ?? "").split(SPLIT).map((s) => (s ?? "").trim()).filter(Boolean);
+  return maskMath(text ?? "").split(SPLIT).map((s) => (s ?? "").trim()).filter(Boolean);
 }
 
 export function sentencesOf(blocks: WaBlock[]): WaSentence[] {
@@ -223,7 +224,7 @@ const KANJI_WORD_BEFORE = /[同唯統万単]$/;
 
 /** Numbers of one sentence (NFKC). Kanji numerals count only before a counter (一方・一般・十分・千尋 are words). */
 export function numbersIn(sentence: string): NumberHit[] {
-  const s = (sentence ?? "").normalize("NFKC");
+  const s = maskMath(sentence ?? "").normalize("NFKC");
   const out: NumberHit[] = [];
   for (const m of s.matchAll(NUM_RE)) {
     const start = m.index ?? 0;

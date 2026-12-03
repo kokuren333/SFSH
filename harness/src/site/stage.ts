@@ -1,4 +1,5 @@
-import { copyFile, mkdir, readFile, rm, realpath } from 'node:fs/promises';
+import { currentKana } from "../kana/generate.ts";
+import { mkdir, readFile, rm, realpath, writeFile } from 'node:fs/promises';
 import { resolve, relative, isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { CatalogItem, PublicWork, SiteInputIndex, Medium } from '../../../site/src/public-types.ts';
@@ -59,10 +60,16 @@ export async function stageWorks(worksDir = resolve(repoRoot, 'works'), site?: S
     };
     index.works.push(item);
     const dest = join(staging, 'works', w.work_id); await mkdir(dest, { recursive: true });
-    await copyFile(file, join(dest, 'public.json'));
+    // Sidecar is optional and may still be generating while this snapshot is staged.
+    // An absent, malformed or stale sidecar always leaves the original speech path intact.
+    delete publicWork.tts_kana;
+    try {
+      const kana = currentKana(publicWork, JSON.parse(await readFile(join(worksDir, entry.work_id, 'gen/kana.json'), 'utf8')));
+      if (kana) publicWork.tts_kana = kana;
+    } catch { /* optional metadata */ }
+    await writeFile(join(dest, 'public.json'), JSON.stringify(publicWork) + '\n', 'utf8');
   }
   index.works.sort(compareReading);
-  const { writeFile } = await import('node:fs/promises');
   await writeFile(join(staging, 'index.public.json'), JSON.stringify(index, null, 2) + '\n', 'utf8');
   await writeFile(join(staging, 'site.public.json'), JSON.stringify(settings, null, 2) + '\n', 'utf8');
   return index;

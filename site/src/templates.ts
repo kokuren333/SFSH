@@ -1,6 +1,7 @@
+import { mathText } from './math.ts';
 import { kindLabel, bookWorkBody, bookNav, bookSummary } from "./book.ts";
 import { sourceCards, sourceFooter } from './sources.ts';
-import { ttsHost } from './tts-host.ts';
+import { ttsHost, ttsSource } from './tts-host.ts';
 import { createHash } from 'node:crypto';
 import { html } from './html.ts';
 import type { Raw } from './html.ts';
@@ -43,11 +44,11 @@ function block(b: TextBlock, tokens: DesignTokens, work: PublicWork): Raw {
   const grade = evidenceGrade(work, b.based_on);
   // A10 writing spec v2: body text is continuous prose — a section (subheading + ordinary paragraphs), not a card.
   // The epistemic mark and grade stay as a quiet line under the section (fact / interpretation layers, C-6).
-  return spoiler(b.spoiler, html`<section class="text-block prose" id="${b.id}">${b.heading ? html`<h2>${b.heading}</h2>` : null}${b.paragraphs.map(p => html`<p>${p}</p>`)}<div class="evidence-grade" data-tts-say="${ttsSay([b.epistemic], tokens)}">${badge(b.epistemic, tokens)}<span class="evidence-grade__text">${grade ? html`根拠要素の信頼度: ${grade}` : html`信頼度: 未付与`}</span></div></section>`);
+  return spoiler(b.spoiler, html`<section class="text-block prose" id="${b.id}">${b.heading ? html`<h2${ttsSource(b.heading)}>${mathText(b.heading)}</h2>` : null}${b.paragraphs.map(p => html`<p${ttsSource(p)}>${mathText(p)}</p>`)}<div class="evidence-grade" data-tts-say="${ttsSay([b.epistemic], tokens)}">${badge(b.epistemic, tokens)}<span class="evidence-grade__text">${grade ? html`根拠要素の信頼度: ${grade}` : html`信頼度: 未付与`}</span></div></section>`);
 }
 /** S2 analysis prose (CP-026): always labelled 「独自分析」 with the sfsh_analysis mark, never by color alone. */
 function analysisBlock(text: string | null, tokens: DesignTokens): Raw | null {
-  return text ? html`<div class="analysis"><p class="analysis-label">${badge('sfsh_analysis', tokens)}</p><p>${text}</p></div>` : null;
+  return text ? html`<div class="analysis"><p class="analysis-label">${badge('sfsh_analysis', tokens)}</p><p>${mathText(text)}</p></div>` : null;
 }
 function legend(tokens: DesignTokens): Raw {
   return html`<details class="legend help"><summary>表示の見方（認識区分の凡例）</summary><ul class="legend__list">${(Object.keys(tokens.semantic.epistemic) as Epistemic[]).map(ep => html`<li>${badge(ep, tokens)}</li>`)}</ul><p>信頼度（A〜D）は、参照した出典の種類と数から計算した値です。A がもっとも根拠が強いことを表します。</p></details>`;
@@ -252,10 +253,10 @@ function synopsisSection(work: PublicWork, tokens: DesignTokens): Raw | null {
   const all = [...s.intro, ...s.chapters.flatMap(c => c.blocks)];
   const eps = [...new Set(all.map(b => b.epistemic))];
   const grade = evidenceGrade(work, [...new Set(all.flatMap(b => b.based_on))]);
-  const para = (b: TextBlock) => b.paragraphs.map(p => html`<p>${p}</p>`);
+  const para = (b: TextBlock) => b.paragraphs.map(p => html`<p${ttsSource(p)}>${mathText(p)}</p>`);
   const toc = html`<details class="synopsis-toc"><summary>目次（全${s.chapters.length}章）</summary><ol>${s.chapters.map((c, i) => html`<li><a href="#${c.id}">第${i + 1}章 ${c.heading}</a></li>`)}</ol></details>`;
   const chapter = (c: NonNullable<PublicWork['pages']['synopsis']>['chapters'][number], i: number) =>
-    html`<section class="synopsis-chapter" id="${c.id}" aria-labelledby="${c.id}-h"><h3 id="${c.id}-h"><span class="synopsis-chapter__no">第${i + 1}章</span>${c.heading}</h3>${c.blocks.map(b => html`<section class="synopsis-section" id="${b.id}">${b.heading ? html`<h4>${b.heading}</h4>` : null}${para(b)}</section>`)}</section>`;
+    html`<section class="synopsis-chapter" id="${c.id}" aria-labelledby="${c.id}-h"><h3 id="${c.id}-h"><span class="synopsis-chapter__no">第${i + 1}章</span>${c.heading}</h3>${c.blocks.map(b => html`<section class="synopsis-section" id="${b.id}">${b.heading ? html`<h4${ttsSource(b.heading)}>${mathText(b.heading)}</h4>` : null}${para(b)}</section>`)}</section>`;
   return html`<section class="synopsis" aria-labelledby="synopsis-h"><h2 id="synopsis-h">あらすじ（全編・ネタバレ）</h2><p class="synopsis-warning" role="note"><strong>ネタバレ注意:</strong> このあらすじは物語の冒頭から結末までを明かします。調査で確認できた出来事の範囲で構成しています。<a href="#after-synopsis">あらすじを飛ばす</a></p>${s.intro.length ? html`<div class="synopsis-intro">${s.intro.map(para)}</div>` : null}${toc}${s.chapters.map(chapter)}<div class="evidence-grade" data-tts-say="${ttsSay(eps, tokens)}">${eps.map(ep => badge(ep, tokens))}<span class="evidence-grade__text">${grade ? html`根拠要素の信頼度: ${grade}` : html`信頼度: 未付与`}</span></div></section>`;
 }
 export function workBody(work: PublicWork, index: SiteInputIndex, tokens: DesignTokens): Raw {
@@ -274,7 +275,7 @@ export function workBody(work: PublicWork, index: SiteInputIndex, tokens: Design
   const info = html`<section class="card work-info"><h2>作品情報</h2><dl class="facts">${facts}</dl></section>`;
   const more = others.length ? html`<section class="more-pages" aria-labelledby="more-h"><h2 id="more-h">さらに読む</h2><ul class="nav-list" aria-label="そのほかのページ">${others.map(k => navRow(work, k, ''))}</ul></section>` : null;
   const gaps = work.gaps.length ? html`<details class="help"><summary>情報不足で載せていない観点（${work.gaps.length}件）</summary><ul>${work.gaps.map(g => html`<li>この観点は情報不足のため未掲載: ${g.aspect_label}</li>`)}</ul></details>` : null;
-  return html`${head}${ttsHost()}${work.book ? html`${work.work.kind === "mixed" ? html`${bookNav(work)}${bookSummary(work)}<h2>物語として読む</h2>` : bookNav(work)}` : null}${nav}${info}${more}${sourceFooter("./")}${legend(tokens)}${gaps}${synopsisSection(work, tokens)}<div class="overview" id="after-synopsis">${work.pages.overview.map(b => block(b, tokens, work))}</div><p class="disclaimer">非公式・独自分析サイト</p>`;
+  return html`${head}${ttsHost(work)}${work.book ? html`${work.work.kind === "mixed" ? html`${bookNav(work)}${bookSummary(work)}<h2>物語として読む</h2>` : bookNav(work)}` : null}${nav}${info}${more}${sourceFooter("./")}${legend(tokens)}${gaps}${synopsisSection(work, tokens)}<div class="overview" id="after-synopsis">${work.pages.overview.map(b => block(b, tokens, work))}</div><p class="disclaimer">非公式・独自分析サイト</p>`;
 }
 export function subpageBody(work: PublicWork, page: Subpage, tokens: DesignTokens, module: FigureModule | null): Raw {
   const crumbs = html`<nav class="breadcrumbs" aria-label="パンくず"><a href="../../../">トップ</a> › <a href="../../../works/">作品索引</a> › <a href="../">${work.work.title}</a> › ${subpages[page]}</nav>`;
@@ -290,7 +291,7 @@ export function subpageBody(work: PublicWork, page: Subpage, tokens: DesignToken
   } else if (page === 'sources') {
     body = sourceCards(work);
   } else if (page === 'quiz') {
-    body = html`${work.pages.quiz.map(q => html`<section>${q.spoiler === 'mid' ? html`<p class="spoiler-label">中盤のネタバレ</p>` : null}<h2>${q.question}</h2><p class="evidence-grade">${evidence(work, q.based_on).length ? evidence(work, q.based_on).map(e => badge(e.epistemic, tokens, e.grade)) : html`認識区分・信頼度: 未付与`}</p><details class="spoiler"><summary>${q.spoiler === 'ending' ? '結末に触れる内容（クリックで表示）' : '答えと解説'}</summary><p>${q.answer}</p><p>${q.explanation}</p></details></section>`)}`;
+    body = html`${work.pages.quiz.map(q => html`<section>${q.spoiler === 'mid' ? html`<p class="spoiler-label">中盤のネタバレ</p>` : null}<h2>${mathText(q.question)}</h2><p class="evidence-grade">${evidence(work, q.based_on).length ? evidence(work, q.based_on).map(e => badge(e.epistemic, tokens, e.grade)) : html`認識区分・信頼度: 未付与`}</p><details class="spoiler"><summary>${q.spoiler === 'ending' ? '結末に触れる内容（クリックで表示）' : '答えと解説'}</summary><p>${mathText(q.answer)}</p><p>${mathText(q.explanation)}</p></details></section>`)}`;
   } else if (page === 'interpretations') {
     body = html`${work.pages.interpretations.intro.map(b => block(b, tokens, work))}${work.pages.interpretations.items.map(i => spoiler(i.spoiler, html`<section><h2>${i.topic}</h2>${i.positions.map(p => html`<p>${badge(p.epistemic, tokens)} · 信頼度: 未付与 · ${p.claim}</p>`)}</section>`))}`;
   } else {

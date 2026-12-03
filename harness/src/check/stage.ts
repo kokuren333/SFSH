@@ -1,3 +1,4 @@
+import { sameMath } from '../../../site/src/math-spans.ts';
 /**
  * S4 automatic check stage (REQUIREMENTS §5.1 / §5.2, logs/m3/PLAN.md). Deterministic code + at most one
  * rewrite call per authoring model.
@@ -198,7 +199,7 @@ export async function autoCheck(ctx: StageContext, opts: { writingChecks?: boole
       }
       req.forEach((q, n) => {
         const text = byId.get(q.id)?.trim();
-        if (!text || text === its[n].value) return;
+        if (!text || text === its[n].value || !sameMath(its[n].value, text)) return;
         // a rewrite must not bring media in: strip it (counted as A-2 detections)
         const m = stripMedia(text);
         for (const h of m.hits) a2.detected.push({ path: q.path, kind: h.kind, sha256: h.sha256 });

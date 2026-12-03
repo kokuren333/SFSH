@@ -1,3 +1,5 @@
+import { extractMathSpans, sameMath, maskMath } from '../../../site/src/math-spans.ts';
+import { sentenceSpans } from '../check/leaves.ts';
 /**
  * WP-2.4 page text and quiz (REQUIREMENTS §3.2 S3 row, §3.3): Haiku writes every page text block from the
  * public projection only; Luna reviews against the projection elements and the claims behind them
@@ -325,7 +327,7 @@ export function applyWriteRevision(state: Unit[], out: unknown, removedLog: stri
 
 // ------------------------------------------------------------------ 30-char guard
 export function splitSentences(p: string): string[] {
-  return (p.match(/[^。！？!?\n]+[。！？!?」』）)]*|[。！？!?]+/g) ?? []).filter((s) => s.trim());
+  return sentenceSpans(p).map(s => s.text);
 }
 
 export interface SourceIndex {
@@ -359,26 +361,27 @@ function unitFields(u: Unit): Field[] {
 }
 function flaggedSentences(u: Unit, idx: Set<string>): { field: string; index: number; text: string }[] {
   const out: { field: string; index: number; text: string }[] = [];
-  for (const f of unitFields(u)) f.sentences.forEach((s, i) => (hasVerbatimRun(s, idx, VERBATIM_THRESHOLD) ? out.push({ field: f.field, index: i, text: s }) : null));
-  if (u.heading && hasVerbatimRun(u.heading, idx, VERBATIM_THRESHOLD)) out.push({ field: "heading", index: 0, text: u.heading });
+  for (const f of unitFields(u)) f.sentences.forEach((s, i) => (hasVerbatimRun(maskMath(s, "\0"), idx, VERBATIM_THRESHOLD) ? out.push({ field: f.field, index: i, text: s }) : null));
+  if (u.heading && hasVerbatimRun(maskMath(u.heading, "\0"), idx, VERBATIM_THRESHOLD)) out.push({ field: "heading", index: 0, text: u.heading });
   return out;
 }
 
 /** Drop every flagged sentence; returns null when nothing is left of the unit. */
 function dropFlagged(u: Unit, idx: Set<string>, rec: GuardRecord): Unit | null {
   const keep = (s: string, field: string, index: number) => {
-    if (!hasVerbatimRun(s, idx, VERBATIM_THRESHOLD)) return true;
+    if (!hasVerbatimRun(maskMath(s, "\0"), idx, VERBATIM_THRESHOLD)) return true;
     rec.dropped_sentences.push({ field, index, chars: [...s].length, sha256: sha256Hex(s).slice(0, 16) });
     return false;
   };
+  const survivingMath = (s: string) => extractMathSpans(s).map(m => s.slice(m.start, m.end)).join('');
   const next: Unit = { ...u, quiz: u.quiz ? { ...u.quiz } : null };
-  if (next.heading && !keep(next.heading, "heading", 0)) next.heading = null;
+  if (next.heading && !keep(next.heading, "heading", 0)) next.heading = survivingMath(next.heading) || null;
   if (next.quiz) {
-    for (const f of ["question", "answer", "explanation"] as const) next.quiz[f] = splitSentences(next.quiz[f]).filter((s, i) => keep(s, f, i)).join("");
+    for (const f of ["question", "answer", "explanation"] as const) next.quiz[f] = splitSentences(next.quiz[f]).map((s, i) => keep(s, f, i) ? s : survivingMath(s)).join("");
     if (!next.quiz.question || !next.quiz.answer) return null;
     return next;
   }
-  next.paragraphs = next.paragraphs.map((p, pi) => splitSentences(p).filter((s, i) => keep(s, `paragraphs[${pi}]`, i)).join("")).filter((p) => p.trim());
+  next.paragraphs = next.paragraphs.map((p, pi) => splitSentences(p).map((s, i) => keep(s, `paragraphs[${pi}]`, i) ? s : survivingMath(s)).join("")).filter((p) => p.trim());
   return next.paragraphs.length ? next : null;
 }
 
@@ -492,8 +495,8 @@ export async function applyVerbatimGuard(
       const rw = rewritten.get(u0.id);
       let u: Unit = { ...u0, quiz: u0.quiz ? { ...u0.quiz } : null };
       if (rw) {
-        if (u.quiz) for (const f of ["question", "answer", "explanation"] as const) u.quiz[f] = str(rw[f]) || u.quiz[f];
-        else if (paras(rw.paragraphs).length) u.paragraphs = paras(rw.paragraphs);
+        if (u.quiz) for (const f of ["question", "answer", "explanation"] as const) u.quiz[f] = sameMath(u.quiz[f], str(rw[f])) ? (str(rw[f]) || u.quiz[f]) : u.quiz[f];
+        else if (paras(rw.paragraphs).length && sameMath(u.paragraphs.join("\n"), paras(rw.paragraphs).join("\n"))) u.paragraphs = paras(rw.paragraphs);
       }
       const rec: GuardRecord = { id: u.id, flagged_sentences: flaggedIds.get(u.id)!, rewritten: !!rw, still_flagged_after_rewrite: 0, dropped_sentences: [], dropped_unit: false };
       rec.still_flagged_after_rewrite = flaggedSentences(u, src.windows).length;

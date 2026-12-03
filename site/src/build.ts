@@ -1,5 +1,5 @@
 import { bookPageBody, bookSources } from "./book.ts";
-import { loadInput, readSource, readSourceBytes } from './input.ts';
+import { loadInput, readSource, readSourceBytes, readMathAssets } from './input.ts';
 import { createHash } from 'node:crypto';
 import { createOutput } from './output.ts';
 import { html } from './html.ts';
@@ -7,7 +7,7 @@ import { tokensToCss } from './design/tokensCss.ts';
 import type { DesignTokens } from './design/tokens-types.ts';
 import { loadFigures } from './figure-adapter.ts';
 import { compareReading } from './search-core.ts';
-import { commonPages, creatorId, entrances, hasSubpage, indexBody, layout, rows, searchBody, subpages, subpageBody, topBody, workBody } from './templates.ts';
+import { commonPages, creatorId, entrances, hasSubpage, indexBody, layout, prefixFor, rows, searchBody, subpages, subpageBody, topBody, workBody } from './templates.ts';
 import type { Subpage } from './templates.ts';
 import { aboutBody, policyBody, spoilersBody } from './pages.ts';
 
@@ -17,9 +17,16 @@ export async function buildSite(out: string, baseUrl?: string): Promise<number> 
   const tokens = JSON.parse(readSource('design/tokens.json')) as DesignTokens;
   const figures = await loadFigures();
   const write = createOutput(out), pages: { path: string; title: string }[] = [];
+  let hasMath = false;
   const phase = !!readSource('client/phase.ts', true);
   const page = (path: string, title: string, body: ReturnType<typeof html>, script?: string, usePhase = false) => {
-    pages.push({ path, title }); write(path, layout(site, path, title, body, script, usePhase && phase, undefined, favicon));
+    pages.push({ path, title });
+    let rendered = layout(site, path, title, body, script, usePhase && phase, undefined, favicon);
+    if (/class="katex(?: |"|-)/.test(body.__raw)) {
+      hasMath = true;
+      rendered = rendered.replace('</head>', html`<link rel="stylesheet" href="${prefixFor(path)}assets/katex/katex.min.css"></head>`.__raw);
+    }
+    write(path, rendered);
   };
   // client/tts.css (read-aloud, work top pages) rides in site.css (one stylesheet per page) and is also emitted next to
   // assets/client/tts.js so the portable pair can be copied as is.
@@ -75,6 +82,12 @@ export async function buildSite(out: string, baseUrl?: string): Promise<number> 
     const root = base.href.replace(/\/$/, '') + '/';
     // XML tags use the same escaping boundary as HTML. The standard namespace is omitted.
     write('sitemap.xml', '<?xml version="1.0" encoding="UTF-8"?>\n' + html`<urlset>${pages.map(p => html`<url><loc>${root + p.path.replace(/index\.html$/, '')}</loc></url>`)}</urlset>`.__raw);
+  }
+  if (hasMath) {
+    const assets = readMathAssets();
+    write('assets/katex/katex.min.css', assets.css + '\n.katex-display { max-width: 100%; overflow-x: auto; overflow-y: hidden; padding-block: .25em; }\n');
+    write('assets/katex/LICENSE', assets.license);
+    for (const font of assets.fonts) write(`assets/katex/fonts/${font.name}`, font.bytes);
   }
   return pages.length;
 }

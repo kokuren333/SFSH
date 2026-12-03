@@ -1,3 +1,4 @@
+import { maskMath } from '../../../site/src/math-spans.ts';
 /**
  * §5.2 advisory (PLAN "advisory" table). Recorded in check/report.json and summarized in the completion notice.
  * Never used to pass / stop anything (P-1). Details never copy source or generated text.
@@ -17,7 +18,7 @@ export function longQuotes(pw: PublicWork, minChars = LONG_QUOTE_CHARS): Advisor
   const out: AdvisoryItem[] = [];
   for (const l of stringLeaves(pw)) {
     if (!inA1Scope(l.path)) continue;
-    for (const m of l.value.matchAll(QUOTE_RE)) {
+    for (const m of maskMath(l.value).matchAll(QUOTE_RE)) {
       const n = [...normKey(m[1] ?? m[2] ?? "")].length;
       if (n >= minChars) out.push({ type: "long_quote", target: fmtPath(l.path), detail: `鉤括弧内が${n}字（目安${minChars}字以上）` });
     }
@@ -42,7 +43,7 @@ export function similarToSource(pw: PublicWork, corpus: SourceCorpus, reducer: R
   const index = new Map<string, number[]>();
   for (const t of corpus.texts) {
     for (const sp of sentenceSpans(t)) {
-      const r = reducer.reduceNorm(normKey(sp.text));
+      const r = reducer.reduceNorm(normKey(maskMath(sp.text)));
       if ([...r].length < p.ngram) continue;
       const g = grams(r, p.ngram);
       const id = srcSets.length;
@@ -61,7 +62,7 @@ export function similarToSource(pw: PublicWork, corpus: SourceCorpus, reducer: R
     let best = 0;
     let bestChars = 0;
     for (const sp of sentenceSpans(l.value)) {
-      const r = reducer.reduceNorm(normKey(sp.text));
+      const r = reducer.reduceNorm(normKey(maskMath(sp.text)));
       const chars = [...r].length;
       if (chars < p.min_chars) continue;
       const a = grams(r, p.ngram);

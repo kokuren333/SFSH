@@ -1,3 +1,4 @@
+import { settleKana } from "../kana/background.ts";
 /**
  * The queue worker (WP-4.2, REQUIREMENTS §4.4, PLAN §3; parallel job slots since AMENDMENT 13).
  *
@@ -811,6 +812,7 @@ export async function runWorker(env: QueueEnv, depsIn: WorkerDeps, opts: WorkerO
     try {
       // a throw out of the loop: let running slots / lanes reach their next boundary before the lock is released
       if (slots.size || publishP || intakeP) await Promise.allSettled([...slots.values(), publishP, intakeP]);
+      await settleKana();
       deliverLocal();
     } finally {
       appendWorkerLog(env, `worker stop (${stop || "error"}); processed ${summary.processed.map((p) => `${p.job_id}:${p.state}`).join(",") || "none"}; peak slots ${summary.peakSlots}/${concurrency}`, now());

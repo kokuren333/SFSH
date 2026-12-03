@@ -1,3 +1,4 @@
+import { settleKana } from "../kana/background.ts";
 import fs from "node:fs";
 import path from "node:path";
 import { isoLocal } from "../model/callLog.ts";
@@ -68,6 +69,7 @@ async function jobRun(args: string[]): Promise<number> {
   const st = newJobState({ jobId: id, workQuery: work, mediumHint: medium, rangeRaw: range, instructionUrls: urls }, now);
   console.log(`job ${id}: start (state file ${statePath(paths.jobLogDir, id)})`);
   const out = await runJob(st, deps(until));
+  await settleKana();
   return report(out);
 }
 
@@ -110,6 +112,7 @@ async function jobResume(args: string[]): Promise<number> {
   }
   console.log(`job ${id}: resume${rr ? ` (S2 review rounds ${rr})` : ""}`);
   const out = await runJob(st, deps(until, rr));
+  await settleKana();
   return report(out);
 }
 
@@ -162,6 +165,7 @@ async function jobRework(args: string[]): Promise<number> {
   console.log(`job ${id}: rework of ${workId} (previous research/nkg moved to ${path.relative(paths.works, backup)}; gen copied)`);
   if (args.includes("--create-only")) return 0;
   const out = await runJob(st, deps(until));
+  await settleKana();
   return report(out);
 }
 

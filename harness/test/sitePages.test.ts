@@ -175,7 +175,7 @@ test('read-aloud (TTS): only work top pages carry the empty host and the module;
   for (const path of htmlFiles) {
     const page = await read(defOut, path);
     const isTop = top.includes(path);
-    const host = /<div class="tts-host" data-tts-root="([^"]*)" data-tts-blocks="[^"]*" data-tts-exclude="[^"]*"><\/div>/.exec(page);
+    const host = /<div class="tts-host" data-tts-root="([^"]*)" data-tts-blocks="[^"]*" data-tts-exclude="[^"]*"(?: data-tts-kana="[^"]*")?><\/div>/.exec(page);
     assert.equal(!!host, isTop, `${path}: host only on work top pages`);
     assert.equal(page.includes('assets/client/tts.js'), isTop, `${path}: module only on work top pages`);
     if (!isTop) continue;

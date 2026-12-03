@@ -1,3 +1,4 @@
+import { REGEN_KANA_USAGE, regenKanaCommand } from "./commands/regenKana.ts";
 import { pathToFileURL } from "node:url";
 import { jobCommand } from "./commands/job.ts";
 import { modelsProbe } from "./commands/models.ts";
@@ -103,6 +104,7 @@ const COMMANDS: Record<string, CommandSpec> = {
     positional: 1,
     run: checkCommand,
   },
+  "regen-kana": { usage: REGEN_KANA_USAGE, summary: "Generate top-page kana metadata only; no body/NKG edits or publishing", run: (a) => regenKanaCommand(a) },
   regen: {
     usage: REGEN_USAGE,
     summary: "Re-run S3 write → compose → S4 autocheck for an existing work from saved research only (no search / fetch; backup under gen/_backup-<stamp>/)",

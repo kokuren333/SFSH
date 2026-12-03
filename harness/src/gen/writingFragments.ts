@@ -139,10 +139,16 @@ export function valuesBlock(v: WritingValues): string {
   return lines.join("\n");
 }
 
+export const MATH_WRITING_RULES = String.raw`## 数式（AMENDMENT 20 §4・§7）
+- 必要な数式だけを LaTeX 記法で書く。インラインは $...$、ディスプレイは $$...$$。数式は公開情報に基づく記述の中で必要な式に限り、原典の式を転載しない。
+- インライン区切りの内側に先頭・末尾の空白や改行を入れない。通貨など数式でないドル記号は \$ と書く。数字だけの金額は数式にしない。
+- 数式スパンの中のバックスラッシュ・記号・句読点は整形や言い換えで変更しない。JSON 出力ではバックスラッシュを正しくエスケープする。
+- 本文の Markdown 禁止・プレーンテキスト指定に対して、上記の数式記法だけを例外とする。`;
+
 /**
  * The one composition function: ① rules → ② fragment (null = no fragment for this call) → ③ values → task and
  * material. The order is fixed by the parameter order.
  */
 export function composeWritingPrompt(rules: string, fragment: WritingFragment | null, values: WritingValues, task: string): string {
-  return [rules.trim(), fragment ? fragment.text : "", valuesBlock(values), task.trim()].filter(Boolean).join("\n\n") + "\n";
+  return [rules.trim(), MATH_WRITING_RULES, fragment ? fragment.text : "", valuesBlock(values), task.trim()].filter(Boolean).join("\n\n") + "\n";
 }

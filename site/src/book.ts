@@ -1,6 +1,7 @@
+import { mathText } from './math.ts';
 import { html, type Raw } from './html.ts';
 import { sourceCards, sourceFooter } from './sources.ts';
-import { ttsHost } from './tts-host.ts';
+import { ttsHost, ttsSource } from './tts-host.ts';
 import type { PublicWork, PublicBookNode, TextBlock } from './public-types.ts';
 
 export const kindLabel=(kind?:string|null):string=>({fiction:'フィクション',nonfiction:'ノンフィクション',mixed:'混合（物語と論考）'}[kind??'fiction']??'種別未確認');
@@ -9,7 +10,7 @@ const node=(n:PublicBookNode)=>html`<section class="text-block prose" id="el-${n
 function prose(w:PublicWork,b:TextBlock,chapter=false):Raw {
   const nodes=w.book!.nodes.filter(n=>b.based_on.includes(n.id));
   const stance=b.stance??(b.epistemic==='sfsh_analysis'?'harness_interpretation':nodes[0]?.stance??'author_claim');
-  return html`<section class="text-block prose" id="${chapter?'reading-':''}${b.id}">${b.heading?(chapter?html`<h4>${b.heading}</h4>`:html`<h2>${b.heading}</h2>`):null}${b.paragraphs.map(p=>html`<p>${p}</p>`)}<p class="element-meta" data-tts-say="${stanceLabel(stance)}">${stanceLabel(stance)} · 根拠の信頼度 ${nodes.map(n=>n.grade).sort().at(-1)??'未確認'}</p></section>`;
+  return html`<section class="text-block prose" id="${chapter?'reading-':''}${b.id}">${b.heading?(chapter?html`<h4${ttsSource(b.heading)}>${mathText(b.heading)}</h4>`:html`<h2${ttsSource(b.heading)}>${mathText(b.heading)}</h2>`):null}${b.paragraphs.map(p=>html`<p${ttsSource(p)}>${mathText(p)}</p>`)}<p class="element-meta" data-tts-say="${stanceLabel(stance)}">${stanceLabel(stance)} · 根拠の信頼度 ${nodes.map(n=>n.grade).sort().at(-1)??'未確認'}</p></section>`;
 }
 export function bookNav(w:PublicWork,prefix='./'):Raw {
   return html`<section class="essence"><h2>${w.work.kind==='mixed'?'論考として読む':w.work.kind==='nonfiction'?'この本の核心':'追加の視点'}</h2><ul class="nav-cards">${(w.book?.pages??[]).filter(p=>p.slug!=='summary').map(p=>html`<li><a class="nav-card" href="${prefix}${p.slug}/"><span class="nav-card__title">${p.label}</span><span class="nav-card__desc">論点と根拠をたどる</span></a></li>`)}</ul></section>`;
@@ -21,7 +22,7 @@ export function bookSummary(w:PublicWork):Raw {
   return html`<article class="book-reading" aria-labelledby="book-reading-h"><h2 id="book-reading-h">要旨（全編）${w.work.kind==='mixed'?' — 論考として読む':''}</h2><p>「著者の主張」「出典で確認した事実」「ハーネスの解釈」を各節で区別しています。主張の紹介は、その主張が実証済みであることを意味しません。</p><section class="book-intro"><h3>全体の見取り図</h3>${summary?.blocks.map(b=>prose(w,b,true))??html`<p>資料の範囲では要旨を構成できませんでした。</p>`}</section>${chapters.length?html`<details class="synopsis-toc"><summary>目次（全${chapters.length}章）</summary><ol>${chapters.map((p,i)=>html`<li><a href="#reading-${p.slug}">第${i+1}章 ${p.label}</a></li>`)}</ol></details>`:null}${chapters.map((p,i)=>html`<section class="synopsis-chapter" id="reading-${p.slug}" aria-labelledby="reading-${p.slug}-h"><h3 id="reading-${p.slug}-h"><span class="synopsis-chapter__no">第${i+1}章</span>${p.label}</h3>${p.blocks.map(b=>prose(w,b,true))}</section>`)}</article>`;
 }
 export function bookWorkBody(w:PublicWork):Raw {
-  return html`<div class="work-head"><ul class="chips"><li class="chip">書籍</li><li class="chip">${kindLabel(w.work.kind)}</li>${w.work.first_release_year?html`<li class="chip">${w.work.first_release_year}年</li>`:null}</ul><p>著者: ${w.work.creators.map(c=>c.name).join('、')} · 対象範囲: ${w.work.coverage_label}</p></div>${ttsHost()}${bookNav(w)}${sourceFooter("./")}${w.gaps.length?html`<details><summary>資料上の留保</summary><ul>${w.gaps.map(g=>html`<li>${g.aspect_label}: 資料不足または見解の対立</li>`)}</ul></details>`:null}${bookSummary(w)}<p class="disclaimer">非公式・独自分析。原著本文の引用・再現はしていません。</p>`;
+  return html`<div class="work-head"><ul class="chips"><li class="chip">書籍</li><li class="chip">${kindLabel(w.work.kind)}</li>${w.work.first_release_year?html`<li class="chip">${w.work.first_release_year}年</li>`:null}</ul><p>著者: ${w.work.creators.map(c=>c.name).join('、')} · 対象範囲: ${w.work.coverage_label}</p></div>${ttsHost(w)}${bookNav(w)}${sourceFooter("./")}${w.gaps.length?html`<details><summary>資料上の留保</summary><ul>${w.gaps.map(g=>html`<li>${g.aspect_label}: 資料不足または見解の対立</li>`)}</ul></details>`:null}${bookSummary(w)}<p class="disclaimer">非公式・独自分析。原著本文の引用・再現はしていません。</p>`;
 }
 /** Connected boxes and arrows are a diagram at every width; no scaling or horizontal scroll. */
 export function bookPageBody(w:PublicWork,slug:string):Raw {

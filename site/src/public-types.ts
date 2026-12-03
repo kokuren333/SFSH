@@ -1,3 +1,4 @@
+import type { KanaPlayback } from './kana.ts';
 export type WorkKind = 'fiction' | 'nonfiction' | 'mixed';
 /**
  * Shape of `works/<work_id>/gen/public.json` — the ONLY per-work input the site renderer reads
@@ -334,6 +335,7 @@ export interface PublicBook {
   pages:{module:string;slug:string;label:string;blocks:TextBlock[]}[];
 }
 export interface PublicWork {
+  tts_kana?: KanaPlayback;
   book?: PublicBook;
   schema: "sfsh-public/1";
   work: PublicWorkHeader;

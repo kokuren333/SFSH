@@ -1,3 +1,4 @@
+import { startKana } from "../kana/background.ts";
 import { writeBookPages } from "../gen/book.ts";
 import { parseRange } from "../queue/range.ts";
 import fs from "node:fs";
@@ -352,8 +353,13 @@ function defaultStage(name: Exclude<StageName, "identify">, st: JobState, overri
       return suggestTags;
     case "project":
       return projectPublic;
-    case "write":
     case "compose":
+      return async (ctx) => {
+        const result = await composePublic(ctx);
+        startKana(ctx);
+        return result;
+      };
+    case "write":
     case "autocheck":
       return offlineStage(name);
     case "conform":

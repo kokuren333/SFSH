@@ -14,12 +14,19 @@
  * table of contents, the skip link inside the spoiler notice, the stance explanation under 「要旨（全編）」
  * (.book-reading > p), and everything the module always skips (nav, figures, tables, <summary>, buttons…).
  */
+import { extractMathSpans } from './math-spans.ts';
+import type { PublicWork } from './public-types.ts';
 import { html, type Raw } from './html.ts';
 
 export const TTS_ROOT = '.book-reading, .synopsis, .overview';
 export const TTS_BLOCKS = 'h2, h3, h4, p';
 export const TTS_EXCLUDE = '.synopsis-warning a, .synopsis-toc, .evidence-grade, .element-meta, .spoiler-label, .book-reading > p';
 
-export function ttsHost(): Raw {
-  return html`<div class="tts-host" data-tts-root="${TTS_ROOT}" data-tts-blocks="${TTS_BLOCKS}" data-tts-exclude="${TTS_EXCLUDE}"></div>`;
+export function ttsHost(work?: PublicWork): Raw {
+  return html`<div class="tts-host" data-tts-root="${TTS_ROOT}" data-tts-blocks="${TTS_BLOCKS}" data-tts-exclude="${TTS_EXCLUDE}"${work?.tts_kana ? html` data-tts-kana="${JSON.stringify(work.tts_kana.paragraphs.filter(p => !p.fallback).map(p => ({ index: p.index, key: p.key, source: p.source, kana: p.kana })))}"` : null}></div>`;
+}
+
+/** Keep the original formula-bearing source available when a math renderer changes DOM text. */
+export function ttsSource(source: string): Raw | null {
+  return extractMathSpans(source).length > 0 ? html` data-tts-source="${source}"` : null;
 }

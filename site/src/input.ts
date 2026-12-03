@@ -34,3 +34,16 @@ export function loadInput(): { index: SiteInputIndex; works: PublicWork[]; site:
   const site = validateSiteSettings(JSON.parse(readInput('site.public.json')));
   return { index, works: index.works.map(w => JSON.parse(readInput(`works/${w.work_id}/public.json`)) as PublicWork), site };
 }
+
+/** Fixed dependency assets only; no authored path may select files from node_modules. */
+export function readMathAssets(): { css: string; fonts: { name: string; bytes: Buffer }[]; license: string } {
+  const root = resolve(sourceRoot, '../../node_modules/katex');
+  const css = readFileSync(resolve(root, 'dist/katex.min.css'), 'utf8')
+    .replace(/src:[^;}]+/g, src => {
+      const woff2 = src.match(/url\([^)]*\.woff2\)[^,;}]*/)?.[0];
+      if (!woff2) throw new Error('KaTeX font has no woff2 source');
+      return 'src:' + woff2;
+    });
+  const names = [...new Set([...css.matchAll(/url\(fonts\/([A-Za-z0-9_-]+\.woff2)\)/g)].map(m => m[1]!))];
+  return { css, fonts: names.map(name => ({ name, bytes: readFileSync(resolve(root, 'dist/fonts', name)) })), license: readFileSync(resolve(root, 'LICENSE'), 'utf8') };
+}

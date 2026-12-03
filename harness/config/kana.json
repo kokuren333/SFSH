@@ -1,0 +1,6 @@
+{
+  "enabled": true,
+  "concurrency": 4,
+  "retries": 2,
+  "review": false
+}

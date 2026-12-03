@@ -495,7 +495,9 @@ export function processFile(rel: string, buf: Buffer, allow: SkinAllow = skinDef
   const text = buf.toString("utf8");
   let r: { out: string; hits: Hit[] };
   if (MARKUP_EXT.has(ext)) r = sanitizeMarkup(text, allow);
-  else if (CSS_EXT.has(ext)) r = sanitizeCss(text, rel === "assets/site.css" ? (u) => skinCssUrlAllowed(u, allow) : undefined);
+  else if (CSS_EXT.has(ext)) r = sanitizeCss(text, rel === "assets/site.css" ? (u) => skinCssUrlAllowed(u, allow)
+    // A20: only local KaTeX woff2 URLs in the dependency's dedicated stylesheet.
+    : rel === "assets/katex/katex.min.css" ? (u) => /^fonts\/KaTeX_[A-Za-z0-9-]+\.woff2$/.test(u) : undefined);
   else if (JS_EXT.has(ext)) r = { out: text, hits: scanJs(text) };
   else if (JSON_EXT.has(ext)) r = sanitizeJson(text);
   else r = sanitizeText(text);

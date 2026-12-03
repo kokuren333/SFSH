@@ -1,3 +1,4 @@
+import { maskMath } from '../../../site/src/math-spans.ts';
 /**
  * A-1 text contamination (§5.1): continuous verbatim runs (≥ 30 normalized chars) between generated strings
  * of gen/public.json and the saved source texts (research/raw/<sid>.txt + excerpts[].text). Normalization =
@@ -62,7 +63,7 @@ export function makeReducer(terms: string[]): Reducer {
     terms: terms.length,
     reduceNorm: (norm) => (re ? norm.replace(re, "") : norm),
     reduce: (orig) => {
-      const n = normalizeForMatch(orig);
+      const n = normalizeForMatch(maskMath(orig, "\0"));
       if (!re) return { s: n.norm, map: n.map };
       let s = "";
       const map: number[] = [];
@@ -239,7 +240,7 @@ export function a1RewritePrompt(o: { title: string; items: RewriteItem[] }): str
   return `作品『${o.title}』の公開ページの文字列のうち、下に示す「一致した文」が、保存済みの出典の文と長く一致していました（固有名を除いて30字以上の連続一致）。各項目の文字列を、意味を保ったまま自分の言葉で書き直してください。
 
 - 一致した文は語順・語彙を変えて完全に言い換える。出典の言い回しを残さない。原作の台詞や文章を引用しない。鉤括弧で台詞を再現しない。
-- 一致していない文は、そのまま残してよい。
+- 一致していない文は、そのまま残してよい。数式（$...$、$$...$$）は区切りも内容も変更せずそのまま残す。
 - 内容を増やさない。根拠の無いことを足さない。固有名（人名・作品名・用語）はそのまま使ってよい。
 - 画像・URL・HTML・Markdown を入れない。プレーンテキストのみ。
 - 文字列の役割（見出し・ラベル・要約など）と長さの目安を保つ。ラベルは短い名詞句のまま。

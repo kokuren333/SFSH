@@ -1,3 +1,4 @@
+import { maskMath, extractMathSpans } from '../../../site/src/math-spans.ts';
 /**
  * Walking gen/public.json string leaves (paths in the `$.a.b[0].c` format of gen/check.ts), the A-1 scope
  * (PLAN "A-1 の対象と作成者"), author lookup, and sentence spans (same rule as gen/write.ts splitSentences).
@@ -160,12 +161,24 @@ export interface Span {
 
 export function sentenceSpans(s: string): Span[] {
   const out: Span[] = [];
-  for (const m of s.matchAll(SENT_RE)) if (m[0].trim()) out.push({ start: m.index, end: m.index + m[0].length, text: m[0] });
+  for (const m of maskMath(s, 'M').matchAll(SENT_RE)) if (m[0].trim()) out.push({ start: m.index, end: m.index + m[0].length, text: s.slice(m.index, m.index + m[0].length) });
   return out;
 }
 
-/** Remove the given spans (sorted or not) from `s`; the rest is kept byte-for-byte, then trimmed. */
+/** Remove prose in the given spans; math and the rest stay byte-for-byte, then trim. */
 export function removeSpans(s: string, spans: { start: number; end: number }[]): string {
+  const math = extractMathSpans(s);
+  spans = spans.flatMap(sp => {
+    let pos = sp.start;
+    const prose: { start: number; end: number }[] = [];
+    for (const m of math) {
+      if (m.end <= pos || m.start >= sp.end) continue;
+      if (pos < m.start) prose.push({ start: pos, end: m.start });
+      pos = Math.max(pos, m.end);
+    }
+    if (pos < sp.end) prose.push({ start: pos, end: sp.end });
+    return prose;
+  });
   const sorted = [...spans].sort((a, b) => a.start - b.start);
   let out = "";
   let pos = 0;

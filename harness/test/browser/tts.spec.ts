@@ -6,6 +6,7 @@
  * Needs a site with a fiction top page (.synopsis) and, for the nonfiction case, a book top page (.book-reading
  * without .synopsis); cases whose page kind is absent are skipped (the fixture works have no synopsis).
  */
+import { mathFixture, MATH_KANA } from './math-fixture.ts';
 import type { Page } from '@playwright/test';
 import { test, expect, manifest, url, pagesOfKind } from './lib.ts';
 
@@ -681,4 +682,47 @@ test('TTS when events stop in the middle (iOS drops them): the fallback keeps th
   let k = 0; for (const t of l.spoken.map(s => s.text)) if (t === SHORT[k]) k++;
   expect(k).toBe(SHORT.length);
   expect(await ownHtml(page)).toBe(before);
+});
+
+
+test('TTS + KaTeX: rendered top page matches original source to kana and falls back without duplicate math', async ({ page }) => {
+  const fixture = await mathFixture();
+  try {
+    await page.addInitScript(fake());
+    // The fixture uses a separate loopback server; allow its same-origin requests.
+    await page.context().route(fixture.url + '/**', route => route.continue());
+    await page.goto(fixture.url + fixture.path);
+    await setDur(page, 30);
+    const first = page.locator('.overview p[data-tts-source]').first();
+    await expect(first).toHaveAttribute('data-tts-source', fixture.source);
+    expect(await first.textContent()).not.toBe(fixture.source);
+    await expect(first.locator('.katex')).toHaveCount(2);
+    const before = await rootsHtml(page);
+    await page.locator('.tts-play').click();
+    await expect(page.locator('.tts-status')).toHaveText(FINISHED, { timeout: 15_000 });
+    const withKana = (await log(page)).spoken.map(s => s.text);
+    expect(withKana).toContain(MATH_KANA);
+    expect(withKana).toContain('前後の大小比較 と添字 も保持します。');
+    expect(withKana).toContain('不正な式 も読み飛ばします。');
+    expect(withKana.join('')).not.toMatch(/mc|sqrt|frac|x_{i|E =|∫/);
+    expect(await rootsHtml(page)).toEqual(before);
+    await page.locator('.tts-host').evaluate(host => host.removeAttribute('data-tts-kana'));
+    const count = (await log(page)).spoken.length;
+    await page.locator('.tts-play').click();
+    await expect(page.locator('.tts-status')).toHaveText(FINISHED, { timeout: 15_000 });
+    const fallback = (await log(page)).spoken.slice(count).map(s => s.text);
+    expect(fallback).toContain('これは表示試験用の文章です。');
+    expect(fallback).toContain('インライン数式 と を文中に置きます。');
+    expect(fallback).not.toContain(MATH_KANA);
+    expect(fallback.join('')).not.toMatch(/mc|sqrt|frac|E =|∫/);
+    expect(await rootsHtml(page)).toEqual(before);
+    // Stale paragraph metadata must also use the rendered prose fallback.
+    await page.locator('.tts-host').evaluate(host => host.setAttribute('data-tts-kana', JSON.stringify([
+      { index: 0, key: 'overview/0/0', source: '古い原文', kana: 'ふるいかな' },
+    ])));
+    const staleAt = (await log(page)).spoken.length;
+    await page.locator('.tts-play').click();
+    await expect(page.locator('.tts-status')).toHaveText(FINISHED, { timeout: 15_000 });
+    expect((await log(page)).spoken.slice(staleAt).map(s => s.text)).toEqual(fallback);
+  } finally { await fixture.close(); }
 });

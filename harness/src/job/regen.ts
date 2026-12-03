@@ -153,7 +153,7 @@ export function regenPreflight(worksDir: string, jobsDir: string, workId: string
   return workDir;
 }
 
-function liveJobFor(jobsDir: string, workId: string): string | null {
+export function liveJobFor(jobsDir: string, workId: string): string | null {
   if (!fs.existsSync(jobsDir)) return null;
   for (const f of fs.readdirSync(jobsDir)) {
     if (!f.endsWith(".state.json")) continue;

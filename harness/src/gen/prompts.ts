@@ -1,3 +1,4 @@
+import { MATH_WRITING_RULES } from './writingFragments.ts';
 /**
  * S3 prompts and schemas (tags / page text / quiz). Luna-facing schemas are OpenAI-strict
  * (checked in tests with strictSchemaViolations); Haiku-facing ones are plain JSON Schema.
@@ -164,7 +165,8 @@ export const MAX_OVERVIEW_SECTIONS = 5;
 export const HEDGE_PATTERNS = ["と読める", "と読めます", "と考えられ", "かもしれ", "ように見え", "と言える", "といえる", "と言えます", "といえます", "と解釈でき"] as const;
 
 /** Rules carried by every S3 writing / revision / rewrite prompt (C-2, C-3, C-4, C-7, writing spec v2). */
-export const WRITE_RULES = `# 執筆規則（必ず守る）
+export const WRITE_RULES = `${MATH_WRITING_RULES}
+# 執筆規則（必ず守る）
 - すべて自分の言葉で書く。出典の文を写さない（言い回しの流用も不可）。
 - 原作の文章・台詞・せりふを一切引用しない。場面の再現や描写の言い換えもしない（固有名＝作品名・人名・用語は可）。
 - 場面順のあらすじ（シーンごとの再話）にしない。人物・因果・テーマに抽象化し、分析と批評を中心にする。

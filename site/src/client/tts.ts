@@ -54,6 +54,20 @@
 
 // ------------------------------------------------------------------ pure text functions
 
+/** Kana keeps a paragraph-sized display range: kana offsets never index the original text. */
+export interface TtsKana { index: number; key: string; source: string; kana: string }
+export function parseKana(value: string | null): TtsKana[] {
+  try {
+    const parsed: unknown = JSON.parse(value ?? '[]');
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((p): p is TtsKana => !!p && typeof p === 'object' && Number.isInteger(p.index) && p.index >= 0 && typeof p.key === 'string' && typeof p.source === 'string' && typeof p.kana === 'string' && !!p.kana.trim() && !/[\p{Script=Han}々〆ヶA-Za-zＡ-Ｚａ-ｚ0-9０-９$\\]/u.test(p.kana));
+  } catch { return []; }
+}
+export function paragraphSpeech(text: string, kana?: TtsKana, originalSource = text): { start: number; end: number; text: string; paragraphIndex?: number }[] {
+  if (kana && collapse(kana.source) === collapse(originalSource)) return [{ start: 0, end: text.length, text: kana.kana, paragraphIndex: kana.index }];
+  return splitSentenceRanges(text).filter(r => speakable(text.slice(r.start, r.end))).map(r => ({ ...r, text: collapse(text.slice(r.start, r.end)) }));
+}
+
 export interface TtsRange { start: number; end: number }
 
 /** Opening bracket → its closing bracket. ASCII `"` is handled separately (it opens and closes). */
@@ -342,7 +356,8 @@ export interface TtsController {
 export type TtsState = 'idle' | 'playing' | 'paused' | 'unavailable';
 
 const DEFAULT_BLOCKS = 'h1,h2,h3,h4,h5,h6,p,li,dt,dd,blockquote,figcaption';
-const ALWAYS_EXCLUDED = 'nav,figure,table,svg,math,script,style,noscript,template,button,input,select,textarea,summary,rt,rp,[hidden],[aria-hidden="true"],[data-tts-skip],.tts-bar,.tts-host';
+// Kana reads authored formulas; without kana, skip the complete KaTeX subtree (including error LaTeX).
+const ALWAYS_EXCLUDED = 'nav,figure,table,svg,math,script,style,noscript,template,button,input,select,textarea,summary,rt,rp,.katex,.katex-error,[hidden],[aria-hidden="true"],[data-tts-skip],.tts-bar,.tts-host';
 const TEXT = {
   group: '本文の読み上げ',
   play: '読み上げる', playAria: '本文の読み上げを開始',
@@ -364,7 +379,7 @@ const TEXT = {
 };
 
 /** A sentence of `block`, or (label: true) a section label spoken just before `block`'s first sentence. */
-interface Sentence { block: Element; start: number; end: number; text: string; label?: boolean }
+interface Sentence { block: Element; start: number; end: number; text: string; label?: boolean; paragraphIndex?: number }
 interface Item { s: number; text: string }
 interface Live { u: SpeechSynthesisUtterance; idx: number; started: boolean }
 
@@ -513,11 +528,15 @@ export function mount(options: TtsOptions): TtsController | null {
     }
     labels.sort((x, y) => byDocOrder(x.scope, y.scope));
     sentences = [];
+    const kana = parseKana(host.getAttribute('data-tts-kana'));
     for (const block of [...blocks].sort(byDocOrder)) {
       if (isHidden(block)) continue;
       const text = readableTextNodes(block, exclude).map(t => t.data).join('');
       // Only ranges with something to pronounce (a block of just 「」 or …… is neither read nor highlighted).
-      const ranges = splitSentenceRanges(text).filter(r => speakable(text.slice(r.start, r.end)));
+      const originalSource = block.getAttribute('data-tts-source') ?? text;
+      const ki = kana.findIndex(k => collapse(k.source) === collapse(originalSource));
+      const entry = ki >= 0 ? kana.splice(ki, 1)[0] : undefined;
+      const ranges = paragraphSpeech(text, entry, originalSource);
       if (!ranges.length) continue;
       for (let k = 0; k < labels.length; k++) {
         if (!labels[k]!.scope.contains(block)) continue;
@@ -525,8 +544,7 @@ export function mount(options: TtsOptions): TtsController | null {
         labels.splice(k--, 1); // each label once, before the first read sentence of its section
       }
       for (const r of ranges) {
-        const t = collapse(text.slice(r.start, r.end));
-        sentences.push({ block, start: r.start, end: r.end, text: t });
+        sentences.push({ block, ...r });
       }
     }
     items = [];
