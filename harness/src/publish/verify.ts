@@ -26,7 +26,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { loadSkinAllow, parseAttrs, scanDist, tokenize, type SkinAllow, type Tok } from "../check/dist.ts";
+import { loadAudioAllow, loadSkinAllow, mergeAllow, parseAttrs, scanDist, tokenize, type SkinAllow, type Tok } from "../check/dist.ts";
 
 export type CheckId = "a" | "b" | "c" | "d" | "e" | "f" | "g";
 export interface VerifyFinding {
@@ -64,7 +64,7 @@ export interface VerifyReport {
 export const ALLOWED_EXTENSIONS = ["html", "css", "js", "json", "svg", "txt", "xml", "woff2", "ico"] as const;
 const ALLOWED_EXT = new Set<string>(ALLOWED_EXTENSIONS);
 /** Allowed binary types: not scanned as text. */
-const BINARY_EXT = new Set(["woff2", "ico", "png"]);
+const BINARY_EXT = new Set(["woff2", "ico", "png", "mp3"]); // mp3: the allow-listed read-aloud audio (check (a) still flags unlisted ones)
 const MARKUP_EXT = new Set(["html", "htm", "xhtml", "xml", "svg"]);
 const CSS_EXT = new Set(["css"]);
 const JS_EXT = new Set(["js", "mjs", "cjs"]);
@@ -310,6 +310,7 @@ function checkFileTypes(entries: DistEntry[], skin: SkinAllow): VerifyFinding[] 
     const ext = extOf(name);
     if (!ext) f("no_extension", "files without an extension are not publishable");
     else if (ext === "png" && skin.files.has(e.rel)) continue; // AMENDMENT 19: the skin's listed pixel PNGs (bytes checked by (e))
+    else if (ext === "mp3" && skin.audio.has(e.rel)) continue; // read-aloud audio: listed generated files (bytes checked by (e))
     else if (!ALLOWED_EXT.has(ext)) f("extension_not_allowed", `extension .${ext} is not in the allow-list (${ALLOWED_EXTENSIONS.join(", ")})`);
   }
   return out;
@@ -609,7 +610,7 @@ export function verifyDist(opts: VerifyOptions): VerifyReport {
   const bytes = files.reduce((s, e) => s + e.size, 0);
 
   // (a)
-  const skin = opts.skinAllow ?? loadSkinAllow();
+  const skin = opts.skinAllow ?? mergeAllow(loadSkinAllow(), loadAudioAllow());
   for (const f of checkFileTypes(entries, skin)) add(f);
 
   // text files (regular files that are not allowed binary types)

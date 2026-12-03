@@ -37,6 +37,14 @@
  * is exactly pixel/<name>.png for a listed PNG, (3) <link rel="icon"> points at the listed favicon.ico (relative or
  * root-relative path, no attributes other than rel / href / sizes / type). Everything else above still applies:
  * any other image, a listed name with other bytes, a url() in any other file or to any other target.
+ *
+ * Read-aloud audio (Aivis TTS integration, owner decision 2026-12-03) is the second exception, on the same
+ * terms: audio the harness itself generated from a work's own text. A file passes only at a listed path
+ * (works/<id>/audio/voice.mp3 or assets/audio/bed.mp3) with the listed sha256 (the bed in
+ * site/src/design/audio/manifest.json, per-work voice in the staged site/.input/audio-manifest.json),
+ * and an <audio> element passes only when its attributes are plain player attributes and its relative
+ * src resolves to a listed file. The client script never creates media elements, so the JS rules have
+ * no exception.
  */
 import { mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -48,9 +56,19 @@ import { fileURLToPath } from "node:url";
 export interface SkinAllow {
   /** dist-relative output path → full sha256 (hex). */
   files: Map<string, string>;
+  /**
+   * Read-aloud audio (Aivis TTS integration, 2026-12-03): dist-relative output path → full sha256.
+   * Only harness-generated audio listed in a manifest passes: the site-wide BGM bed
+   * (site/src/design/audio/manifest.json) and per-work voice tracks staged by the harness build
+   * (site/.input/audio-manifest.json). Everything else media-shaped is still removed.
+   */
+  audio: Map<string, string>;
 }
 export const SKIN_MANIFEST = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "site", "src", "design", "pixel", "manifest.json");
-export const NO_SKIN: SkinAllow = { files: new Map() };
+export const AUDIO_ASSET_MANIFEST = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "site", "src", "design", "audio", "manifest.json");
+/** The per-work audio manifest stageWorks writes for the current build (site/.input/audio-manifest.json). */
+export const STAGED_AUDIO_MANIFEST = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "site", ".input", "audio-manifest.json");
+export const NO_SKIN: SkinAllow = { files: new Map(), audio: new Map() };
 /** Reads the allow-list (site/src/design/pixel/manifest.json). A missing manifest allows nothing. */
 export function loadSkinAllow(manifestPath = SKIN_MANIFEST): SkinAllow {
   let m: { schema?: string; files?: { out?: unknown; sha256?: unknown }[] };
@@ -67,7 +85,43 @@ export function loadSkinAllow(manifestPath = SKIN_MANIFEST): SkinAllow {
     if (!(f.out === "favicon.ico" || /^assets\/pixel\/[a-z0-9-]+\.png$/.test(f.out))) throw new Error("A-2: pixel manifest path outside assets/pixel/ and favicon.ico");
     files.set(f.out, f.sha256);
   }
-  return { files };
+  return { files, audio: new Map() };
+}
+/**
+ * Reads the read-aloud audio allow-list: the committed bed manifest (schema sfsh-audio-asset/1)
+ * plus, when given, the staged per-work manifest (schema sfsh-audio-dist/1, written by stageWorks).
+ * Missing manifests contribute nothing; malformed ones throw, like the pixel manifest.
+ */
+export function loadAudioAllow(assetManifestPath = AUDIO_ASSET_MANIFEST, stagedManifestPath: string | undefined = STAGED_AUDIO_MANIFEST): Map<string, string> {
+  const audio = new Map<string, string>();
+  const sha = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f]{64}$/.test(v);
+  try {
+    const m = JSON.parse(readFileSync(assetManifestPath, "utf8")) as { schema?: string; files?: { out?: unknown; sha256?: unknown }[] };
+    if (m.schema !== "sfsh-audio-asset/1" || !Array.isArray(m.files)) throw new Error("A-2: invalid audio asset manifest");
+    for (const f of m.files) {
+      if (f.out !== "assets/audio/bed.mp3" || !sha(f.sha256)) throw new Error("A-2: invalid audio asset manifest entry");
+      audio.set(f.out, f.sha256);
+    }
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
+  }
+  if (stagedManifestPath) {
+    try {
+      const m = JSON.parse(readFileSync(stagedManifestPath, "utf8")) as { schema?: string; files?: Record<string, unknown> };
+      if (m.schema !== "sfsh-audio-dist/1" || !m.files || typeof m.files !== "object") throw new Error("A-2: invalid staged audio manifest");
+      for (const [out, sum] of Object.entries(m.files)) {
+        if (!/^works\/[a-zA-Z0-9][a-zA-Z0-9_-]*\/audio\/voice\.mp3$/.test(out) || !sha(sum)) throw new Error("A-2: invalid staged audio manifest entry");
+        audio.set(out, sum);
+      }
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
+    }
+  }
+  return audio;
+}
+/** Combines a skin allow-list with read-aloud audio entries into one allow object. */
+export function mergeAllow(skin: SkinAllow, audio: Map<string, string>): SkinAllow {
+  return { files: skin.files, audio };
 }
 let defaultAllow: SkinAllow | null = null;
 const skinDefault = (): SkinAllow => (defaultAllow ??= loadSkinAllow());
@@ -327,7 +381,34 @@ const META_MEDIA = /^(?:og:(?:image|video|audio)|twitter:(?:image|player)|msappl
 const hasMatch = (re: () => RegExp, v: string) => re().test(v);
 const hasCssUrl = (v: string) => /(?<![\w-])url\(\s*(?!['"]?\s*#)/i.test(v) || /(?<![\w-])(?:-webkit-)?image-set\(/i.test(v);
 
-export function sanitizeMarkup(s: string, allow: SkinAllow = NO_SKIN): { out: string; hits: Hit[] } {
+const AUDIO_ELEMENT_ATTRS = new Set(["src", "preload", "loop", "muted", "class", "id", "title"]);
+/**
+ * Read-aloud audio exception: an <audio> element passes only when every attribute is a plain
+ * player attribute (no event handlers, no style), its src is a relative path, and that path —
+ * resolved against the page's dist directory — is an allow-listed generated audio file.
+ * The file itself is sha256-checked when its own turn comes; here only the reference is vetted.
+ */
+function isAllowedAudioElement(attrs: Attr[], allow: SkinAllow, pageDir: string): boolean {
+  if (!allow.audio.size) return false;
+  let src: string | null = null;
+  for (const a of attrs) {
+    if (AUDIO_ELEMENT_ATTRS.has(a.name) || a.name.startsWith("data-") || a.name.startsWith("aria-")) {
+      if (a.name === "src") src = a.value;
+      continue;
+    }
+    return false;
+  }
+  if (!src || /^[a-z][a-z0-9+.-]*:/i.test(src) || src.startsWith("/") || src.includes("\\") || src.includes("?") || src.includes("#")) return false;
+  const parts: string[] = [];
+  for (const seg of `${pageDir ? `${pageDir}/` : ""}${src}`.split("/")) {
+    if (seg === "." || seg === "") continue;
+    if (seg === "..") { if (!parts.length) return false; parts.pop(); continue; }
+    parts.push(seg);
+  }
+  return allow.audio.has(parts.join("/"));
+}
+
+export function sanitizeMarkup(s: string, allow: SkinAllow = NO_SKIN, pageDir = ""): { out: string; hits: Hit[] } {
   const toks = tokenize(s);
   const edits: { range: Range; text: string }[] = [];
   const hits: Hit[] = [];
@@ -361,6 +442,8 @@ export function sanitizeMarkup(s: string, allow: SkinAllow = NO_SKIN): { out: st
     const attrs = parseAttrs(t);
     const attr = (n: string) => attrs.find((a) => a.name === n)?.value ?? null;
     if (MEDIA_ELEMENTS.has(t.name) || (t.name === "input" && (attr("type") ?? "").toLowerCase() === "image")) {
+      // Read-aloud audio: the renderer's own <audio> elements for allow-listed generated files pass.
+      if (t.name === "audio" && isAllowedAudioElement(attrs, allow, pageDir)) continue;
       i = removeElement(i, "html_media_tag");
       continue;
     }
@@ -487,14 +570,14 @@ interface FileResult {
 
 export function processFile(rel: string, buf: Buffer, allow: SkinAllow = skinDefault()): FileResult {
   const ext = path.extname(rel).slice(1).toLowerCase();
-  const listed = allow.files.get(rel);
-  if (listed !== undefined && createHash("sha256").update(buf).digest("hex") === listed) return { hits: [], next: null }; // AMENDMENT 19
+  const listed = allow.files.get(rel) ?? allow.audio.get(rel);
+  if (listed !== undefined && createHash("sha256").update(buf).digest("hex") === listed) return { hits: [], next: null }; // AMENDMENT 19 / read-aloud audio
   if (MEDIA_EXT.has(ext)) return { hits: [{ kind: "media_file", sha256: h16(buf), action: "delete" }], next: "delete" };
   if (mediaMagic(buf)) return { hits: [{ kind: "media_magic", sha256: h16(buf), action: "delete" }], next: "delete" };
   if (FONT_EXT.has(ext)) return { hits: [], next: null };
   const text = buf.toString("utf8");
   let r: { out: string; hits: Hit[] };
-  if (MARKUP_EXT.has(ext)) r = sanitizeMarkup(text, allow);
+  if (MARKUP_EXT.has(ext)) r = sanitizeMarkup(text, allow, rel.includes("/") ? rel.slice(0, rel.lastIndexOf("/")) : "");
   else if (CSS_EXT.has(ext)) r = sanitizeCss(text, rel === "assets/site.css" ? (u) => skinCssUrlAllowed(u, allow)
     // A20: only local KaTeX woff2 URLs in the dependency's dedicated stylesheet.
     : rel === "assets/katex/katex.min.css" ? (u) => /^fonts\/KaTeX_[A-Za-z0-9-]+\.woff2$/.test(u) : undefined);

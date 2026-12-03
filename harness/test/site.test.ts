@@ -44,7 +44,7 @@ test('L0: only index.public.json and selected public.json files are staged; priv
   const unlock = await acquireBuildLock();
   let staged: string[];
   try { await stageWorks(workDir); staged = await listFiles(resolve(repoRoot, 'site/.input')); } finally { await unlock(); }
-  assert.deepEqual(staged, ['index.public.json', 'site.public.json', ...fixtures.map(w => `works/${w.work.work_id}/public.json`)].sort());
+  assert.deepEqual(staged, ['audio-manifest.json', 'index.public.json', 'site.public.json', ...fixtures.map(w => `works/${w.work.work_id}/public.json`)].sort());
   for (const path of renderedFiles) {
     const text = await readFile(join(outA, path), 'utf8');
     for (const ledger of ledgers.slice(2)) { assert.ok(!text.includes(ledger.work_id), path); assert.ok(!text.includes(ledger.title), path); }

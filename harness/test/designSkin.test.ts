@@ -64,7 +64,7 @@ test("A-2 exception is exact: listed bytes at the listed path pass; other paths,
   assert.equal(processFile("assets/pixel/logo-header.png", tampered, allow).next, "delete");
   assert.equal(processFile("works/x/favicon.ico", ico, allow).next, "delete");
   // without the allow-list nothing passes (the default before AMENDMENT 19)
-  assert.equal(processFile("assets/pixel/logo-header.png", logo, { files: new Map() }).next, "delete");
+  assert.equal(processFile("assets/pixel/logo-header.png", logo, { files: new Map(), audio: new Map() }).next, "delete");
 
   // CSS: only url("pixel/<listed>.png") and only in assets/site.css
   const css = '.a{background:url("pixel/icon-home.png") no-repeat}.b{background-image:url("pixel/not-listed.png")}.c{background:url(https://x.example/y.png)}.d{background:url("../pixel/icon-home.png")}';

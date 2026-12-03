@@ -4,6 +4,7 @@ import { mkdir, readdir, readFile, rm, writeFile, realpath } from 'node:fs/promi
 import { resolve, join, dirname, parse } from 'node:path';
 import { stageWorks, repoRoot, isWithin } from './stage.ts';
 import { applyA2ToDist } from '../check/dist.ts';
+import { loadAudioAllow, loadSkinAllow, mergeAllow } from '../check/dist.ts';
 import type { SiteSettings } from '../../../site/src/site-settings.ts';
 
 export function rendererArgs(out: string, baseUrl?: string): string[] {
@@ -58,7 +59,10 @@ export async function build(options: BuildOptions = {}): Promise<BuildSummary> {
   // Local compiler only: equivalent to npx tsc, without npm/network fallback.
   await run(process.execPath, [resolve(repoRoot, 'node_modules/typescript/bin/tsc'), '-p', 'site/tsconfig.client.json', '--outDir', join(out, 'assets')]);
   // §5.1 A-2 (b): media in the build output is removed before the manifest; what cannot be removed fails the build.
-  const a2 = applyA2ToDist(out, resolve(options.a2ReportPath || resolve(repoRoot, 'logs/build/a2_last.json')));
+  // The allow-list is the skin's pixel assets plus the read-aloud audio (committed bed manifest +
+  // the per-work manifest stageWorks just wrote into site/.input).
+  const a2Allow = mergeAllow(loadSkinAllow(), loadAudioAllow(resolve(repoRoot, 'site/src/design/audio/manifest.json'), resolve(repoRoot, 'site/.input/audio-manifest.json')));
+  const a2 = applyA2ToDist(out, resolve(options.a2ReportPath || resolve(repoRoot, 'logs/build/a2_last.json')), new Date(), a2Allow);
   const files = await listFiles(out);
   const manifest = [];
   for (const path of files) manifest.push({ path, sha256: createHash('sha256').update(await readFile(join(out, path))).digest('hex') });

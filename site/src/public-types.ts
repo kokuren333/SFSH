@@ -344,9 +344,13 @@ export interface PublicBook {
 export interface PaperReportedValue {label:string;value:string;source_id:string;source_refs:string[];status:'book_only'}
 export interface CitationPaper {id:string;title:string;authors:string[];year:number|null;doi:string|null;cited_by_count:number;source_refs:string[];relation:string;reason:string;recommendation:string}
 export interface CitationGraph {provider:string|null;target_id:string|null;cited_by_count:number|null;hops:1;api_calls:number;selection:string;backward:CitationPaper[];forward:CitationPaper[];source_refs:string[];gaps:string[]}
+export interface TtsAudioCue { index: number; key: string; source: string; start: number; end: number }
+export interface TtsAudio { src: string; duration: number; voice: string; cues: TtsAudioCue[] }
 export interface PublicWork {
   paper?: { doi:string|null; arxiv_id:string|null; journal:string|null; source_ids:string[]; citation_graph?:CitationGraph; reported_values?:PaperReportedValue[] };
   tts_kana?: KanaPlayback;
+  /** Pre-generated reading audio (Aivis), staged only when its manifest validates against the current kana. */
+  tts_audio?: TtsAudio;
   book?: PublicBook;
   schema: "sfsh-public/1";
   work: PublicWorkHeader;

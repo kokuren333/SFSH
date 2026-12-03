@@ -1,4 +1,5 @@
 import { REGEN_KANA_USAGE, regenKanaCommand } from "./commands/regenKana.ts";
+import { AUDIO_USAGE, audioCommand } from "./commands/audio.ts";
 import { pathToFileURL } from "node:url";
 import { jobCommand } from "./commands/job.ts";
 import { modelsProbe } from "./commands/models.ts";
@@ -104,6 +105,7 @@ const COMMANDS: Record<string, CommandSpec> = {
     positional: 1,
     run: checkCommand,
   },
+  audio: { usage: AUDIO_USAGE, summary: "Generate top-page Aivis reading audio (gen/audio) from current kana; no body/NKG edits or publishing", run: (a) => audioCommand(a) },
   "regen-kana": { usage: REGEN_KANA_USAGE, summary: "Generate top-page kana metadata only; no body/NKG edits or publishing", run: (a) => regenKanaCommand(a) },
   regen: {
     usage: REGEN_USAGE,

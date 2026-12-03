@@ -1,0 +1,32 @@
+{
+  "schema": "sfsh-audio-asset/1",
+  "generated_at": "2026-12-03T06:38:17.928Z",
+  "source": "https://raw.githubusercontent.com/kokuren333/BiimSlideMaker/main/(Glass%20Weather).mp3",
+  "recipe": {
+    "loop_crossfade_sec": 2,
+    "hpf_hz": 90,
+    "bell": {
+      "freq_hz": 2500,
+      "gain_db": -3,
+      "width_octaves": 1.72
+    },
+    "target_lufs": -31
+  },
+  "measured": {
+    "input_i": -16.55,
+    "input_tp": 0.18,
+    "gain_db": -14.45,
+    "output_i": -31.46,
+    "output_tp": -15.05,
+    "duration": 210.7
+  },
+  "timings": {
+    "total_sec": 21.29
+  },
+  "files": [
+    {
+      "out": "assets/audio/bed.mp3",
+      "sha256": "bbdac360babc1993684af5128412d4444afdb11ba3b5bd2560ac49928f3b5030"
+    }
+  ]
+}

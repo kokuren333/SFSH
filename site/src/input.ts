@@ -15,6 +15,12 @@ export function readInput(rel: string): string {
   if (!inside(inputRoot, target) || !inside(realpathSync(inputRoot), realpathSync(target))) throw new Error('Input path outside staged input');
   return readFileSync(target, 'utf8');
 }
+/** Binary read of a staged input file (the generated reading audio, staged by the harness). */
+export function readInputBytes(rel: string): Buffer {
+  const target = resolve(inputRoot, rel);
+  if (!inside(inputRoot, target) || !inside(realpathSync(inputRoot), realpathSync(target))) throw new Error('Input path outside staged input');
+  return readFileSync(target);
+}
 export function readSource(rel: string, optional = false): string {
   const target = resolve(sourceRoot, rel);
   if (!inside(sourceRoot, target)) throw new Error('Source path outside renderer');

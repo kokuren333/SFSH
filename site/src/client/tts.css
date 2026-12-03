@@ -1,5 +1,5 @@
 /*
- * Read-aloud controls and the current-sentence highlight (client/tts.ts). Portable: every value goes through a
+ * Read-aloud controls and the current-paragraph highlight (client/tts.ts, pre-generated audio). Portable: every value goes through a
  * --tts-* custom property whose fallback is the host site design token (and then a literal default), so another site
  * can drop this file in and override only the --tts-* properties:
  *   --tts-accent         focus / active accents (default: --color-accent)
@@ -50,6 +50,10 @@
 .tts-play:not(:disabled) .tts-btn__icon { color: var(--tts-accent-c); }
 .tts-rate { display: inline-flex; align-items: center; gap: var(--space-xs, 4px); color: var(--tts-sub, var(--color-sub, #5d5d5d)); }
 .tts-rate__select { min-height: var(--layout-tap, 44px); padding: var(--space-xs, 4px) var(--space-s, 8px); font-size: var(--fs-small, 14px); }
+.tts-bgm[aria-pressed="false"] { color: var(--tts-sub, var(--color-sub, #5d5d5d)); opacity: 0.75; }
+.tts-seek { flex: 1 1 120px; min-width: 80px; min-height: var(--layout-tap, 44px); accent-color: var(--tts-accent-c); }
+.tts-time { color: var(--tts-sub, var(--color-sub, #5d5d5d)); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tts-audio { display: none; }
 .tts-progress { color: var(--tts-sub, var(--color-sub, #5d5d5d)); font-variant-numeric: tabular-nums; }
 .tts-progress:empty { display: none; }
 .tts-status { flex-basis: 100%; margin: 0; color: var(--tts-sub, var(--color-sub, #5d5d5d)); }

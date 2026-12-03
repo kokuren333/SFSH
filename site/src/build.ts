@@ -1,6 +1,6 @@
 import { bookPageBody, bookSources } from "./book.ts";
 import { paperPageBody } from "./paper.ts";
-import { loadInput, readSource, readSourceBytes, readMathAssets } from './input.ts';
+import { loadInput, readInputBytes, readSource, readSourceBytes, readMathAssets } from './input.ts';
 import { createHash } from 'node:crypto';
 import { createOutput } from './output.ts';
 import { html } from './html.ts';
@@ -39,6 +39,9 @@ export async function buildSite(out: string, baseUrl?: string): Promise<number> 
   const pixel = readSource('design/pixel/manifest.json', true);
   const favicon = !!pixel && copyPixelAssets(JSON.parse(pixel) as PixelManifest, write);
   if (ttsCss) write('assets/client/tts.css', ttsCss);
+  // The site-wide BGM bed for the read-aloud player (a renderer-owned generated asset, sha256-pinned
+  // by design/audio/manifest.json and allow-listed for A-2 by the harness build).
+  try { write('assets/audio/bed.mp3', readSourceBytes('design/audio/bed.mp3')); } catch { /* bed not built yet */ }
   write('catalog.json', JSON.stringify(index.works, null, 2));
   write('robots.txt', 'User-agent: *\nAllow: /\n');
   write('.nojekyll', '');
@@ -64,6 +67,8 @@ export async function buildSite(out: string, baseUrl?: string): Promise<number> 
   for (const work of [...works].sort((a, b) => compareReading(a.work, b.work))) {
     // Read-aloud (client/tts.js) on the work top page only; detail pages stay as they are.
     page(`works/${work.work.work_id}/index.html`, work.work.title, workBody(work, index, tokens), 'tts');
+    // The work's pre-generated reading audio, staged next to its public.json by the harness.
+    if (work.tts_audio) write(`works/${work.work.work_id}/${work.tts_audio.src}`, readInputBytes(`works/${work.work.work_id}/${work.tts_audio.src}`));
     for (const bp of work.book?.pages ?? []) {
       if (bp.slug === 'summary') continue;
       if (!/^[a-z][a-z-]{1,40}$/.test(bp.slug) || Object.hasOwn(subpages,bp.slug)) throw new Error('Unsafe or duplicate book page route');

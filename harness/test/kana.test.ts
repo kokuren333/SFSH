@@ -9,7 +9,6 @@ import { currentKana, fixedReadings, generateKana, generateWorkKana, hasKanji, k
 import { loadKanaConfig } from '../src/kana/config.ts';
 import { regenKanaCommand } from '../src/commands/regenKana.ts';
 import type { ModelPort, ModelRequest } from '../src/model/types.ts';
-import { parseKana, paragraphSpeech } from '../../site/src/client/tts.ts';
 import { ttsHost, ttsSource } from '../../site/src/tts-host.ts';
 const block = (id: string, paragraphs: string[], heading: string | null = null) => ({ id, paragraphs, heading, spoiler: 0, based_on: [], epistemic: 'confirmed' });
 const work = () => ({ schema: 'sfsh-public/1', work: { work_id: 'sample', kind: 'fiction' }, pages: { overview: [block('o', ['石神は数学を学びます。', '湯川は話します。'])], synopsis: { intro: [block('i', ['導入です。'])], chapters: [{ id: 'c', heading: '再会', blocks: [block('b', ['本文です。'])] }] } } } as unknown as PublicWork);
@@ -52,17 +51,6 @@ test('kana: review defaults off, distinct reviewer only handles names; creator r
   assert.equal(m.reviewed_by, 'luna'); assert.equal(tasks.filter(t => t === 'kana.repair-name').length, 1);
   const same = await generateKana(work(), {}, { config: { ...config, review: true }, haiku, luna: haiku });
   assert.equal(same.reviewed_by, null); assert.ok(same.warnings.some(s => s.includes('different reviewer')));
-});
-test('kana: player uses kana with paragraph display offsets and preserves fallback sentence splitting', () => {
-  const source = '石神です。数学です。'; const kana = parseKana(JSON.stringify([{ index: 3, key: 'overview/0/0', source, kana: 'いしがみです。すうがくです。' }]));
-  assert.deepEqual(paragraphSpeech(source, kana[0]), [{ start: 0, end: source.length, text: 'いしがみです。すうがくです。', paragraphIndex: 3 }]);
-  assert.equal(paragraphSpeech(source).length, 2); assert.equal(paragraphSpeech('変更です。', kana[0])[0]!.text, '変更です。');
-  const formula = { index: 4, key: 'overview/0/1', source: '$E=mc^2$', kana: 'イー イコール エム シー にじょう' };
-  assert.equal(paragraphSpeech('rendered math', formula, formula.source)[0]!.text, formula.kana);
-  assert.ok(ttsSource('$x<2$')!.__raw.includes('$x&lt;2$')); assert.equal(ttsSource('数式なし'), null);
-  assert.deepEqual(parseKana('invalid'), []); assert.deepEqual(parseKana('[{"index":0,"key":"a","source":"a","kana":"漢字"}]'), []);
-  const w = work(); w.tts_kana = { paragraphs: [{ ...kana[0]!, fallback: false }] } as any;
-  assert.ok(ttsHost(w).__raw.includes('data-tts-kana="[{&quot;index&quot;:3')); assert.ok(!ttsHost().__raw.includes('data-tts-kana'));
 });
 test('kana: backfill writes only sidecar, dry-run no calls/writes and external output leaves works unchanged', async t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kana-test-')); t.after(() => fs.rmSync(root, { recursive: true, force: true }));
@@ -119,7 +107,7 @@ test('kana: site staging embeds current sidecar without private authorship; stal
     const staged = path.join(repoRoot, `site/.input/works/${id}/public.json`);
     const data = JSON.parse(fs.readFileSync(staged, 'utf8'));
     assert.equal(data.tts_kana.paragraphs.length, m.paragraphs.length); assert.deepEqual(forbiddenContent(data.tts_kana), []);
-    assert.ok(ttsHost(data).__raw.includes('かなです。'));
+    assert.ok(!ttsHost(data).__raw.includes('data-tts-audio'), 'no player without generated audio');
     w.pages.overview[0].paragraphs[0] += '変更'; fs.writeFileSync(f, JSON.stringify(w));
     await stageWorks(root); assert.equal(JSON.parse(fs.readFileSync(staged, 'utf8')).tts_kana, undefined);
     fs.writeFileSync(path.join(dir, 'gen/kana.json'), 'bad'); await stageWorks(root);
