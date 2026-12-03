@@ -327,6 +327,9 @@ export interface PublicWorkHeader {
 export interface PublicBookNode {
   id:string; module:string; type:string; label:string; summary:string | null;
   stance:'author_claim' | 'fact' | 'harness_interpretation'; section:string | null;
+  reading?:string|null;
+  question?:string|null;
+  answer?:string|null;
   grade:Grade; epistemic:Epistemic; source_refs:string[];
 }
 export interface PublicBook {

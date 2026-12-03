@@ -124,9 +124,12 @@ export interface QuizNode extends NodeBase {
 }
 
 export interface BookNode extends NodeBase {
-  type: "Thesis" | "Argument" | "Concept" | "Evidence" | "Outline" | "AuthorContext" | "Criticism" | "Assumption" | "Chronology" | "OpenQuestion" | "BookTopic";
+  type: "Thesis" | "Argument" | "Concept" | "Evidence" | "Outline" | "AuthorContext" | "Criticism" | "Assumption" | "Chronology" | "OpenQuestion" | "BookTopic" | "Term" | "ConceptRelation" | "Procedure" | "DecisionCriterion" | "NumericCriterion" | "ChapterIssue";
   stance: "author_claim" | "fact" | "harness_interpretation";
   section: string | null;
+  reading?: string | null;
+  question?: string | null;
+  answer?: string | null;
 }
 export type NkgNode =
   | BookNode

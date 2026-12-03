@@ -1,4 +1,4 @@
-import { BOOK_MENU } from "./bookMenu.ts";
+import { BOOK_MENU, SPECIALIST_MENU } from "./bookMenu.ts";
 import { selectBookModules } from "./bookSelection.ts";
 /**
  * S2 module selection (WP-1.4, REQUIREMENTS §2.5 / §1.3 sufficiency).
@@ -28,6 +28,8 @@ export interface GenreVocabulary {
 }
 
 export interface GenreProfile {
+  /** A20: kept outside add/selectable so legacy workers ignore specialist IDs. */
+  specialist_modules?: string[];
   add: string[];
   weights: Record<string, number>;
   hints: Record<string, unknown>;
@@ -101,9 +103,10 @@ export function expandProfiles(genres: string[], profiles: GenreProfiles): Modul
   return { enabled: sortModules([...enabled]), weights, hints, origin };
 }
 
-export function countClaimsByModule(claims: Claim[]): Record<string, number> {
+// Keep legacy job reports byte-stable; specialist counting can opt into its own module list.
+export function countClaimsByModule(claims: Claim[], modules: readonly ModuleId[] = MODULE_IDS.filter(m => !SPECIALIST_MENU.some(s => s.module === m))): Record<string, number> {
   const out: Record<string, number> = {};
-  for (const m of MODULE_IDS) out[m] = 0;
+  for (const m of modules) out[m] = 0;
   for (const c of claims) for (const a of new Set(c.aspects ?? [])) if (a in out) out[a] += 1;
   return out;
 }
@@ -121,6 +124,8 @@ export async function selectModules(ctx: StageContext): Promise<StageResult> {
   const kind = readJson<{kind?:string}>(ctx.workDir,"work.json",{}).kind;
   if (kind === "nonfiction") return selectBookModules(ctx);
   const vocab = loadGenreVocabulary();
+  // A20: domain categories belong to identify/BKG; keep the narrative model vocabulary unchanged.
+  vocab.genres = vocab.genres.filter(g => !["specialist", "medicine", "engineering", "law"].includes(g.slug));
   const profiles = loadGenreProfiles();
   const claims = readActiveClaims(ctx.workDir);
   const sourceIds = new Set(readSourceCards(ctx.workDir).map((s) => s.source_id));

@@ -6,7 +6,7 @@ import type { PublicWork, PublicBookNode, TextBlock } from './public-types.ts';
 
 export const kindLabel=(kind?:string|null):string=>({fiction:'フィクション',nonfiction:'ノンフィクション',mixed:'混合（物語と論考）'}[kind??'fiction']??'種別未確認');
 export const stanceLabel=(stance:string):string=>({author_claim:'著者の主張',fact:'出典で確認した事実',harness_interpretation:'ハーネスの解釈'}[stance]??'認識区分未確認');
-const node=(n:PublicBookNode)=>html`<section class="text-block prose" id="el-${n.id}"><h3>${n.label}</h3><p class="element-meta">${stanceLabel(n.stance)} · 信頼度 ${n.grade}${n.section?` · ${n.section}`:''}</p>${n.summary?html`<p>${n.summary}</p>`:null}</section>`;
+const node=(n:PublicBookNode)=>html`<section class="text-block prose" id="el-${n.id}"><h3>${n.label}${n.type==='Term'?`（${n.reading||'読み未確認'}）`:null}</h3><p class="element-meta">${stanceLabel(n.stance)} · 信頼度 ${n.grade}${n.section?` · ${n.section}`:''}</p>${n.type==='ChapterIssue'?html`<p>問い: ${n.question||'未確認'}</p><p>答え: ${n.answer||'公開資料では未確認'}</p>`:null}${n.summary?html`<p>${n.summary}</p>`:null}</section>`;
 function prose(w:PublicWork,b:TextBlock,chapter=false):Raw {
   const nodes=w.book!.nodes.filter(n=>b.based_on.includes(n.id));
   const stance=b.stance??(b.epistemic==='sfsh_analysis'?'harness_interpretation':nodes[0]?.stance??'author_claim');

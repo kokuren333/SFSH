@@ -172,7 +172,7 @@ export async function writeBookPages(ctx:StageContext,opts:{slugs?:string[];writ
     let unresolved:RawFinding[]=[];
     let lastRound=0;
     for(let round=1;round<=2;round++){
-      const result=await ctx.luna.call({task:`s3.book.review.${p.slug}`,tools:'none',jobId:ctx.jobId,timeoutMs:180_000,schema:STYLE_FINDINGS_SCHEMA,prompt:pr.review(blocks),writing:pr.reviewStamp});
+      const result=await ctx.luna.call({task:`s3.book.review.${p.slug}`,tools:'none',jobId:ctx.jobId,timeoutMs:pw.work.genres.includes('specialist')?600_000:180_000,schema:STYLE_FINDINGS_SCHEMA,prompt:pr.review(blocks),writing:pr.reviewStamp});
       unresolved=(result.output as {findings:RawFinding[]}).findings??[];
       lastRound=round;
       reviews.push({page:p.slug,round,author:'haiku',reviewer:'luna',findings:unresolved});

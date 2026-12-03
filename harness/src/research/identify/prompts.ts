@@ -38,13 +38,14 @@ export const EXTRACT_SCHEMA = {
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["title", "title_original", "title_reading", "medium", "kind", "kind_reason", "kind_evidence", "creators", "first_release_year", "evidence", "aliases_seen"],
+        required: ["title", "title_original", "title_reading", "medium", "kind", "kind_reason", "kind_evidence", "specialist_field", "creators", "first_release_year", "evidence", "aliases_seen"],
         properties: {
           title: { type: "string" },
           title_original: { type: ["string", "null"] },
           title_reading: { type: ["string", "null"] },
           medium: { type: "string", enum: [...IDENTIFY_MEDIA] },
           kind: { type: ["string", "null"], enum: ["fiction", "nonfiction", "mixed", null] },
+          specialist_field: { type: ["string", "null"], description: "既存の書誌・版元・目次・対象読者層のみから専門書なら医学/工学/法学等の分野、一般書・創作・不明はnull。追加調査禁止。" },
           kind_reason: { type: "string" },
           kind_evidence: { type: "array", items: { type: "object", additionalProperties: false, required: ["source_id", "quote"], properties: { source_id: { type: "string" }, quote: { type: "string" } } } },
           creators: { type: "array", items: { type: "string" } },
@@ -79,6 +80,7 @@ export const EXTRACT_SCHEMA = {
 } as const;
 
 export interface ExtractedCandidate {
+  specialist_field?: string | null;
   kind?: "fiction" | "nonfiction" | "mixed" | null;
   kind_reason?: string;
   kind_evidence?: { source_id: string; quote: string }[];
@@ -146,6 +148,7 @@ export function buildExtractPrompt(workQuery: string, mediumHint: string | null,
     "- title_reading: 題名の読みをひらがなで、語の切れ目に半角スペースを入れる（例: \"まほうしょうじょ まどか まぎか\"）。本文に読みが無くても推定して書いてよい。分からなければ null。",
     "- medium: book / novel / manga / anime / film / drama / game / other。書籍一般はbook。小説と確認できた場合だけnovel。書籍というだけでnovelにしない。",
     "- kind: 媒体と別にfiction（創作物語）/nonfiction（論説・教養・歴史・科学等）/mixed（物語的ノンフィクション、両方必要）。kind_reasonは根拠を自分の言葉で。kind_evidenceはその種別が確認できる出典の短い照合用抜粋。判定不能ならkind=null、推測でfictionへ倒さない。",
+    "- specialist_field: 専門書カテゴリ。nonfictionで専門的実務・学習向けと確認できた場合だけ医学・工学・法学等の下位分野を書く。kind_evidenceにその判断を支える書誌・版元・目次・対象読者層の根拠を含める。取得済み資料だけを使い、追加検索・取得はしない。一般書・創作・不明はnull。",
     "- creators: 本文に書かれた作者・原作者・監督・制作会社など。",
     "- first_release_year: 本文に書かれたその媒体での初出年（西暦の整数）。無ければ null。",
     "- evidence: その候補の題名を含む本文の短い抜き出し（quote は title の文字列をそのまま含むこと）と source_id。できるだけ多くの出典から。",

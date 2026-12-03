@@ -78,13 +78,13 @@ class PageFetcher implements Fetcher {
 
 const NOVEL_CAND = {
   title: "ブラインドサイト", title_original: "Blindsight", title_reading: "ぶらいんどさいと", medium: "novel", creators: ["ピーター・ワッツ"], first_release_year: 2006,
-  kind: "fiction", kind_reason: "SF小説", kind_evidence: [{ source_id: sidOf(U_NOVEL), quote: "長編SF小説『ブラインドサイト』" }],
+  specialist_field: null, kind: "fiction", kind_reason: "SF小説", kind_evidence: [{ source_id: sidOf(U_NOVEL), quote: "長編SF小説『ブラインドサイト』" }],
   evidence: [{ source_id: sidOf(U_NOVEL), quote: "小説『ブラインドサイト』" }, { source_id: sidOf(U_BOTH), quote: "ワッツのSF小説『ブラインドサイト』" }],
   aliases_seen: [],
 };
 const FILM_CAND = {
   title: "ブラインドサイト 小さな登山者たち", title_original: "Blindsight", title_reading: "ぶらいんどさいと ちいさな とざんしゃたち", medium: "film", creators: ["ルーシー・ウォーカー"], first_release_year: 2006,
-  kind: "fiction", kind_reason: "記録映画", kind_evidence: [{ source_id: sidOf(U_FILM), quote: "記録映画『ブラインドサイト 小さな登山者たち』" }],
+  specialist_field: null, kind: "fiction", kind_reason: "記録映画", kind_evidence: [{ source_id: sidOf(U_FILM), quote: "記録映画『ブラインドサイト 小さな登山者たち』" }],
   evidence: [{ source_id: sidOf(U_FILM), quote: "記録映画『ブラインドサイト 小さな登山者たち』" }, { source_id: sidOf(U_BOTH), quote: "記録映画『ブラインドサイト 小さな登山者たち』" }],
   aliases_seen: [],
 };

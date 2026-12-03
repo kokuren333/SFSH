@@ -19,6 +19,10 @@
     { "slug": "comedy", "label": "コメディ" },
     { "slug": "slice_of_life", "label": "日常" },
     { "slug": "sports", "label": "スポーツ" },
-    { "slug": "war", "label": "戦争" }
+    { "slug": "war", "label": "戦争" },
+    {"slug": "specialist", "label": "専門書"},
+    {"slug": "medicine", "label": "医学"},
+    {"slug": "engineering", "label": "工学"},
+    {"slug": "law", "label": "法学"}
   ]
 }

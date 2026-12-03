@@ -442,6 +442,10 @@ function resolveCandidate(r: ResolveContext): IdentifyResult {
   const aliasOutcome = recordInputAlias(work, key, [...allSources.values()], input.jobId, now);
   if (cand.medium === "book") work.medium = "book";
   work.kind = cand.kind;
+  if (cand.kind === "nonfiction" && cand.specialist_field) {
+    work.specialist = { field: cand.specialist_field, source_ids: [...new Set((cand.kind_evidence ?? []).map(e => e.source_id))] };
+    work.genres = [...new Set([...work.genres, "specialist"])];
+  } else { delete work.specialist; work.genres = work.genres.filter(g => g !== "specialist"); }
   work.kind_basis = { reason: cand.kind_reason ?? "", source_ids: [...new Set((cand.kind_evidence ?? []).map(e => e.source_id))] };
   work.history.push({ at:now, event:"kind_identified", job_id:input.jobId, detail:JSON.stringify(work.kind_basis) + ` kind=${work.kind}` });
   log(`S0 kind=${work.kind}: ${work.kind_basis.reason} sources=${work.kind_basis.source_ids.join(",")}`);

@@ -87,7 +87,13 @@
         "B08",
         "B09",
         "B10",
-        "B11"
+        "B11",
+        "B12",
+        "B13",
+        "B14",
+        "B15",
+        "B16",
+        "B17"
       ]
     },
     "node_module": {
@@ -115,6 +121,12 @@
         "B09",
         "B10",
         "B11",
+        "B12",
+        "B13",
+        "B14",
+        "B15",
+        "B16",
+        "B17",
         "extra"
       ]
     },
@@ -1244,6 +1256,369 @@
           ]
         },
         "section": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "node_Term": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type",
+        "module",
+        "label",
+        "based_on",
+        "meta",
+        "stance",
+        "section",
+        "reading"
+      ],
+      "properties": {
+        "type": {
+          "const": "Term"
+        },
+        "id": {
+          "$ref": "#/definitions/id"
+        },
+        "module": {
+          "$ref": "#/definitions/node_module"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "summary": {
+          "type": "string"
+        },
+        "analysis": {
+          "type": "string"
+        },
+        "based_on": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/id"
+          }
+        },
+        "meta": {
+          "$ref": "#/definitions/meta"
+        },
+        "stance": {
+          "enum": [
+            "author_claim",
+            "fact",
+            "harness_interpretation"
+          ]
+        },
+        "section": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reading": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "node_ConceptRelation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type",
+        "module",
+        "label",
+        "based_on",
+        "meta",
+        "stance",
+        "section"
+      ],
+      "properties": {
+        "type": {
+          "const": "ConceptRelation"
+        },
+        "id": {
+          "$ref": "#/definitions/id"
+        },
+        "module": {
+          "$ref": "#/definitions/node_module"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "summary": {
+          "type": "string"
+        },
+        "analysis": {
+          "type": "string"
+        },
+        "based_on": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/id"
+          }
+        },
+        "meta": {
+          "$ref": "#/definitions/meta"
+        },
+        "stance": {
+          "enum": [
+            "author_claim",
+            "fact",
+            "harness_interpretation"
+          ]
+        },
+        "section": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "node_Procedure": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type",
+        "module",
+        "label",
+        "based_on",
+        "meta",
+        "stance",
+        "section"
+      ],
+      "properties": {
+        "type": {
+          "const": "Procedure"
+        },
+        "id": {
+          "$ref": "#/definitions/id"
+        },
+        "module": {
+          "$ref": "#/definitions/node_module"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "summary": {
+          "type": "string"
+        },
+        "analysis": {
+          "type": "string"
+        },
+        "based_on": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/id"
+          }
+        },
+        "meta": {
+          "$ref": "#/definitions/meta"
+        },
+        "stance": {
+          "enum": [
+            "author_claim",
+            "fact",
+            "harness_interpretation"
+          ]
+        },
+        "section": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "node_DecisionCriterion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type",
+        "module",
+        "label",
+        "based_on",
+        "meta",
+        "stance",
+        "section"
+      ],
+      "properties": {
+        "type": {
+          "const": "DecisionCriterion"
+        },
+        "id": {
+          "$ref": "#/definitions/id"
+        },
+        "module": {
+          "$ref": "#/definitions/node_module"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "summary": {
+          "type": "string"
+        },
+        "analysis": {
+          "type": "string"
+        },
+        "based_on": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/id"
+          }
+        },
+        "meta": {
+          "$ref": "#/definitions/meta"
+        },
+        "stance": {
+          "enum": [
+            "author_claim",
+            "fact",
+            "harness_interpretation"
+          ]
+        },
+        "section": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "node_NumericCriterion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type",
+        "module",
+        "label",
+        "based_on",
+        "meta",
+        "stance",
+        "section"
+      ],
+      "properties": {
+        "type": {
+          "const": "NumericCriterion"
+        },
+        "id": {
+          "$ref": "#/definitions/id"
+        },
+        "module": {
+          "$ref": "#/definitions/node_module"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "summary": {
+          "type": "string"
+        },
+        "analysis": {
+          "type": "string"
+        },
+        "based_on": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/id"
+          }
+        },
+        "meta": {
+          "$ref": "#/definitions/meta"
+        },
+        "stance": {
+          "enum": [
+            "author_claim",
+            "fact",
+            "harness_interpretation"
+          ]
+        },
+        "section": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "node_ChapterIssue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type",
+        "module",
+        "label",
+        "based_on",
+        "meta",
+        "stance",
+        "section",
+        "question",
+        "answer"
+      ],
+      "properties": {
+        "type": {
+          "const": "ChapterIssue"
+        },
+        "id": {
+          "$ref": "#/definitions/id"
+        },
+        "module": {
+          "$ref": "#/definitions/node_module"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "summary": {
+          "type": "string"
+        },
+        "analysis": {
+          "type": "string"
+        },
+        "based_on": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/id"
+          }
+        },
+        "meta": {
+          "$ref": "#/definitions/meta"
+        },
+        "stance": {
+          "enum": [
+            "author_claim",
+            "fact",
+            "harness_interpretation"
+          ]
+        },
+        "section": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "question": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "answer": {
           "type": [
             "string",
             "null"
@@ -2643,6 +3018,12 @@
             "Chronology",
             "OpenQuestion",
             "BookTopic",
+            "Term",
+            "ConceptRelation",
+            "Procedure",
+            "DecisionCriterion",
+            "NumericCriterion",
+            "ChapterIssue",
             "Character",
             "Faction",
             "Event",
@@ -2698,6 +3079,24 @@
         },
         {
           "$ref": "#/definitions/node_BookTopic"
+        },
+        {
+          "$ref": "#/definitions/node_Term"
+        },
+        {
+          "$ref": "#/definitions/node_ConceptRelation"
+        },
+        {
+          "$ref": "#/definitions/node_Procedure"
+        },
+        {
+          "$ref": "#/definitions/node_DecisionCriterion"
+        },
+        {
+          "$ref": "#/definitions/node_NumericCriterion"
+        },
+        {
+          "$ref": "#/definitions/node_ChapterIssue"
         },
         {
           "$ref": "#/definitions/node_Character"

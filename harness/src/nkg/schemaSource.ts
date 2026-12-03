@@ -1,4 +1,4 @@
-import { BOOK_MENU } from "./bookMenu.ts";
+import { ALL_BOOK_MENU as BOOK_MENU } from "./bookMenu.ts";
 /**
  * Source of truth for harness/schema/nkg.schema.json (REQUIREMENTS v1.3 §2.2–2.4).
  * The JSON file is generated from this module (`npx tsx harness/src/nkg/writeSchema.ts`) and a test keeps them in sync.
@@ -7,9 +7,9 @@ import { BOOK_MENU } from "./bookMenu.ts";
  * original text. Every object is closed (additionalProperties:false) so such fields are schema violations.
  */
 
-export const MODULE_IDS = ["M01", "M02", "M03", "M04", "M05", "M06", "M07", "M08", "M09", "M10", "M11", "M12", "B01", "B02", "B03", "B04", "B05", "B06", "B07", "B08", "B09", "B10", "B11"] as const;
+export const MODULE_IDS = ["M01", "M02", "M03", "M04", "M05", "M06", "M07", "M08", "M09", "M10", "M11", "M12", "B01", "B02", "B03", "B04", "B05", "B06", "B07", "B08", "B09", "B10", "B11", "B12", "B13", "B14", "B15", "B16", "B17"] as const;
 export const NODE_TYPES = [
-  "Thesis", "Argument", "Concept", "Evidence", "Outline", "AuthorContext", "Criticism", "Assumption", "Chronology", "OpenQuestion", "BookTopic",
+  "Thesis", "Argument", "Concept", "Evidence", "Outline", "AuthorContext", "Criticism", "Assumption", "Chronology", "OpenQuestion", "BookTopic", "Term", "ConceptRelation", "Procedure", "DecisionCriterion", "NumericCriterion", "ChapterIssue",
   "Character",
   "Faction",
   "Event",
@@ -90,7 +90,7 @@ function edgeDef(type: string, props: Json, overrides: Json = {}): Json {
 }
 
 const NODE_FIELDS = {
-  ...Object.fromEntries([...BOOK_MENU.map(m => m.type), "BookTopic"].map(t => [t, { stance: { enum: ["author_claim", "fact", "harness_interpretation"] }, section: nstr }])),
+  ...Object.fromEntries([...BOOK_MENU.map(m => m.type), "BookTopic"].map(t => [t, { stance: { enum: ["author_claim", "fact", "harness_interpretation"] }, section: nstr, ...(t === "Term" ? { reading: nstr } : t === "ChapterIssue" ? { question: nstr, answer: nstr } : {}) }])),
   Character: {},
   Faction: {},
   Event: {

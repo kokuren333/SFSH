@@ -23,6 +23,10 @@
     "comedy":          { "add": ["M11"], "weights": { "M01": 0.1 }, "hints": {} },
     "slice_of_life":   { "add": ["M11"], "weights": { "M07": 0.1 }, "hints": {} },
     "sports":          { "add": ["M11"], "weights": { "M07": 0.2 }, "hints": {} },
-    "war":             { "add": ["M08"], "weights": { "M01": 0.2, "M12": 0.2 }, "hints": { "faction_emphasis": true } }
+    "war":             { "add": ["M08"], "weights": { "M01": 0.2, "M12": 0.2 }, "hints": { "faction_emphasis": true } },
+    "medicine": { "add": [], "weights": {}, "hints": {} },
+    "engineering": { "add": [], "weights": {}, "hints": {} },
+    "law": { "add": [], "weights": {}, "hints": {} },
+    "specialist": { "add": [], "weights": {}, "hints": {}, "specialist_modules": ["B12", "B13", "B14", "B15", "B16", "B17"] }
   }
 }

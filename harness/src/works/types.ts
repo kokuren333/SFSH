@@ -37,6 +37,7 @@ export interface Work {
   title_reading_basis: "source" | "estimated";
   title_status: "confirmed" | "provisional";
   title_source_ids: string[];
+  specialist?: { field: string; source_ids: string[] };
   kind_basis?: { reason: string; source_ids: string[] };
   aliases: WorkAlias[];
   kind?: WorkKind | null;

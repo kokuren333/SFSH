@@ -167,7 +167,7 @@ export async function extractClaims(ctx: StageContext, opts: ExtractClaimsOption
     try {
       const res = await ctx.luna.call({
         task: batch.plot ? "s1.claims.plot" : "s1.claims",
-        prompt: buildClaimsPrompt(workTitle, batch.items, { plot: batch.plot, focus: opts.focus, identity, scope: [scopeText(ctx.range), readJson<{kind?:string}>(ctx.workDir,"work.json",{}).kind === "nonfiction" ? "非物語BKG。著者の主張は帰属を明示。事実の実証と混同しない。B01〜B10の観点で抽出し、plot/登場人物/結末を作らない。spoilerはnone。" : null].filter(Boolean).join("\n") || null }),
+        prompt: buildClaimsPrompt(workTitle, batch.items, { plot: batch.plot, focus: opts.focus, identity, scope: [scopeText(ctx.range), readJson<{kind?:string}>(ctx.workDir,"work.json",{}).kind === "nonfiction" ? "非物語BKG。著者の主張は帰属を明示。事実の実証と混同しない。B01〜B10の観点で抽出し、plot/登場人物/結末を作らない。spoilerはnone。" : null, readJson<{specialist?:unknown}>(ctx.workDir,"work.json",{}).specialist ? "専門書。取得済み資料にある公開目次は書誌として章・部・節の識別子と扱う問題を落とさずB05に整理する（番号・答えの推測禁止）。用語の定義・初出文脈はB03、概念の前提/派生/対立/包含、手順と分岐条件、判断基準・数値基準も資料にある範囲で保持する。記述の紹介と外部で確かめた事実を混同しない。追加調査はしない。" : null].filter(Boolean).join("\n") || null }),
         schema: CLAIMS_SCHEMA,
         tools: "none",
         jobId: ctx.jobId,

@@ -277,7 +277,7 @@ function buildNode(
     const stance = d.stance as "author_claim" | "fact" | "harness_interpretation";
     if (stance === "harness_interpretation") base.meta.epistemic = "sfsh_analysis";
     base.meta.spoiler = "none";
-    return { ...base, type: d._type, stance, section: str(d.section) || null } as NkgNode;
+    return { ...base, type: d._type, stance, section: str(d.section) || null, ...(d._type === "Term" ? { reading: /^[\p{Script=Hiragana}\p{Script=Katakana}ー・\s]+$/u.test(str(d.reading)) ? str(d.reading) : null } : d._type === "ChapterIssue" ? { question: str(d.question) || null, answer: str(d.answer) || null } : {}) } as NkgNode;
   }
   switch (d._type) {
     case "Character":
