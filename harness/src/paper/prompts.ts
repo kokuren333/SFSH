@@ -10,11 +10,11 @@ export function paperPagePrompts(pw:PublicWork,p:BookMenuPage,nodes:PublicBookNo
  '各節のstanceはauthor_claim（著者の報告）、fact（出典で確認した書誌・引用関係等）、harness_interpretation（独自解釈）を分離。単一論文の結果・結論は原則author_claim。独立検証がないのに裏取り済みとしない。',
  '節ラベルが出どころを担う。本文では問い・方法・結果そのものを主語にする。「著者は〜」「この論文は〜」を反復しない。批判の帰属は保持する。',
  'based_onに素材の公開要素IDを指定。出典リンク・引用番号・内部処理やIDは本文に書かない。',
- p.module==='B00'?`トップページだけで位置づけ・新規性・方法・結果・限界まで理解できる章立ての読み物を書く。blocksは次の6問の順、headingは各問いとする: ${PAPER_QUESTIONS.join('／')}。資料が届かない問いは不足を明示し推測しない。`:`「${p.label}」の内容を説明する。他の項目の長い再要約を避ける。IMRaD論点マップは背景・目的・方法・結果・考察・限界の問いと答えをsectionに沿って示す。`,
+ p.module==='B00'?`トップページの読み物として書く。文体は物語調と教科書調の混合とする: 何が分からなかったのか→研究者は何をしたのか→何が起きたのか、という研究の展開を追う物語の流れで書き、同時に用語の定義を明確にし、順序立てて説明する教科書的な明晰さを保つ。構成は論文の構成（IMRaD: 背景・目的→方法→結果→考察・限界）の骨格に沿い、blocksは次の6問の順、headingは各問いとする: ${PAPER_QUESTIONS.join('／')}。6問を通して位置づけ・新規性・方法・主要な結果（数値を含む）・限界まで、トップページだけで全容が把握できる分量と具体性で書く。各問の答えの中で先行研究との関係と後続の展開（研究の位置づけ）に触れ、位置づけを別枠に切り離さない。資料が届かない問いは不足を明示し推測しない。`:`「${p.label}」はトップページの要旨を深める詳細ページとして書く。6問の答えの再要約ではなく、この項目の方法・統計・根拠の詳細を担う。他の項目の長い再要約を避ける。IMRaD論点マップは背景・目的・方法・結果・考察・限界の問いと答えをsectionに沿って示す。`,
  '引用関係だけで受容/支持を断定しない。次に読む論文は確認済みの前後関係から推薦し継承・対立・追試等の理由を添える。',
  ].join('\n');
  const material=JSON.stringify({title:pw.work.title,nodes,reported_values:pw.paper?.reported_values,citation_graph:pw.paper?.citation_graph,fact_checks:pw.book?.fact_checks});
- const values={sentenceEnding:'です・ます調',language:'日本語',lengthTarget:p.module==='B00'?'6問それぞれの答えを通読できる分量。資料不足は補わない':'必要な論点を説明する分量。目安は停止条件ではない'};
+ const values={sentenceEnding:'です・ます調',language:'日本語',lengthTarget:p.module==='B00'?'6問それぞれの答えを通読でき、トップページだけで論文の全容が把握できる分量。資料不足は補わない':'詳細ページとして必要な論点を説明する分量。目安は停止条件ではない'};
  const task=`論文「${pw.work.title}」の「${p.label}」を書く。素材は出典つきの自作要約です。\n${material}`;
  return {fiction:false,writeFragment,reviewFragment,writeStamp:writingStamp(writeFragment),reviewStamp:writingStamp(reviewFragment),rules,
  write:composeWritingPrompt(rules,writeFragment,values,task),
