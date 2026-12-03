@@ -4,7 +4,7 @@ import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, wri
 import os from "node:os";
 import path from "node:path";
 import { after, before, test } from "node:test";
-import { applyA2ToDist, mediaMagic, sanitizeCss, sanitizeDist, sanitizeMarkup, scanDist, scanJs, type DistA2Report } from "../src/check/dist.ts";
+import { applyA2ToDist, loadAudioAllow, loadSkinAllow, mediaMagic, mergeAllow, sanitizeCss, sanitizeDist, sanitizeMarkup, scanDist, scanJs, type DistA2Report } from "../src/check/dist.ts";
 import { build, listFiles } from "../src/site/build.ts";
 import { repoRoot } from "../src/site/stage.ts";
 
@@ -46,10 +46,12 @@ test("our renderer output has zero A-2 findings (fixture works and the real work
   assert.deepEqual(realSummary.a2, { detected: 0, removed: 0 });
   assert.ok(realSummary.works >= 1);
   assert.deepEqual(scanDist(fixtureOut), []);
-  assert.deepEqual(scanDist(realOut), []);
+  // The real build's read-aloud audio is allow-listed exactly as build() allows it: the staged
+  // per-work manifest (site/.input/audio-manifest.json) plus the committed bed manifest.
+  assert.deepEqual(scanDist(realOut, mergeAllow(loadSkinAllow(), loadAudioAllow())), []);
   const realFiles = await listFiles(realOut);
   const exts = new Set(realFiles.map((f) => path.extname(f) || f));
-  for (const e of exts) assert.ok([".html", ".css", ".js", ".json", ".txt", ".nojekyll", ".png", ".ico"].includes(e), `unexpected output type ${e}`);
+  for (const e of exts) assert.ok([".html", ".css", ".js", ".json", ".txt", ".nojekyll", ".png", ".ico", ".mp3"].includes(e), `unexpected output type ${e}`);
   // AMENDMENT 19: PNG / ICO only as the skin's listed assets
   for (const f of realFiles.filter((x) => /\.(png|ico)$/.test(x))) assert.match(f, /^assets\/pixel\/[a-z0-9-]+\.png$|^favicon\.ico$/, f);
   const html = (await listFiles(realOut)).filter((f) => f.endsWith(".html")).map((f) => readFileSync(path.join(realOut, f), "utf8")).join("\n");
