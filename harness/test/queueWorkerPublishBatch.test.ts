@@ -67,6 +67,38 @@ test("two jobs waiting during a publish share the next one: one call, one releas
   assert.match(notice(ids[2]!), /公開しました（リリース release-2）/, "C shares the batch release");
 });
 
+test("audio follow-up runs once per publish event (single, then batch) and is noted in the job log", async (t) => {
+  const seen: { jobIds: string[]; workIds: string[] }[] = [];
+  const { env, deps, ids } = setup(t, async () => {
+    await sleep(600);
+    return { ok: true, summary: "pushed batch test", release_id: "release-x" };
+  });
+  deps.afterPublish = async (ctx) => {
+    seen.push(ctx);
+    return { summary: "audio: generated fake; republished (release audio-1)" };
+  };
+  await runWorker(env, deps, { once: true, concurrency: 3, pollMs: 30 });
+  assert.deepEqual(seen.map((s) => s.workIds), [[WORKS[0]!.work_id], [WORKS[1]!.work_id, WORKS[2]!.work_id]], "one follow-up for A's solo publish, one for the B+C batch");
+  assert.deepEqual(seen.map((s) => s.jobIds), [[ids[0]], [ids[1], ids[2]]]);
+  for (const id of ids) assert.equal(findJob(env, id)!.job.state, "published", id);
+  const log = fs.readFileSync(path.join(env.jobsDir, `${ids[0]}.log`), "utf8");
+  assert.match(log, /audio follow-up: audio: generated fake; republished \(release audio-1\)/);
+});
+
+test("a throwing audio follow-up never unpublishes a work", async (t) => {
+  const { env, deps, ids } = setup(t, async () => {
+    await sleep(600);
+    return { ok: true, summary: "pushed batch test", release_id: "release-x" };
+  });
+  deps.afterPublish = async () => {
+    throw new Error("audio boom");
+  };
+  await runWorker(env, deps, { once: true, concurrency: 3, pollMs: 30 });
+  for (const id of ids) assert.equal(findJob(env, id)!.job.state, "published", id);
+  const log = fs.readFileSync(path.join(env.jobsDir, `${ids[0]}.log`), "utf8");
+  assert.match(log, /audio follow-up FAILED \(works stay published without audio\): audio boom/);
+});
+
 test("a failed shared publish falls back to per-job publishes", async (t) => {
   const calls: string[] = [];
   const { env, deps, ids } = setup(t, async ({ jobId }) => {

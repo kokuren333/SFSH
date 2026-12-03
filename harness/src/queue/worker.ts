@@ -76,6 +76,13 @@ export interface WorkerDeps {
    * before the site opening every job stops at built). ok → state published; not ok → the job stays built.
    */
   publish?: (ctx: { jobId: string; workId: string }) => Promise<{ ok: boolean; summary: string; release_id: string | null }>;
+  /**
+   * Audio follow-up (2026-12-03): after a publish succeeds, generate the published works' reading audio
+   * (gen/audio) and republish once so the audio goes live with the work. Wired together with publish
+   * (same gate). Failure-isolated: the hook's outcome is only logged and noted in the publish summary —
+   * it never changes the publish outcome and never unpublishes a work.
+   */
+  afterPublish?: (ctx: { jobIds: string[]; workIds: string[] }) => Promise<{ summary: string } | void>;
 }
 
 export interface WorkerOptions {
@@ -608,6 +615,29 @@ export async function runWorker(env: QueueEnv, depsIn: WorkerDeps, opts: WorkerO
     }
   };
 
+  /**
+   * Runs the wired audio follow-up for a successful publish (see WorkerDeps.afterPublish). Any failure —
+   * including the hook throwing — is logged and folded into the publish summary; the outcome itself
+   * (ok / release_id) is returned unchanged, so a work never loses its publish over an audio problem.
+   */
+  const runAudioFollowUp = async (jobIds: string[], workIds: string[], published: PublishOutcome): Promise<PublishOutcome> => {
+    if (!deps.afterPublish || !workIds.length) return published;
+    try {
+      const note = await deps.afterPublish({ jobIds, workIds });
+      if (note?.summary) {
+        for (const id of jobIds) jlog(id, `audio follow-up: ${note.summary}`);
+        appendWorkerLog(env, `publish lane: audio follow-up ${jobIds.join(",")}: ${note.summary}`, now());
+        return { ...published, summary: `${published.summary}; ${note.summary}` };
+      }
+    } catch (e) {
+      const msg = (e instanceof Error ? e.message : String(e)).slice(0, 500);
+      for (const id of jobIds) jlog(id, `audio follow-up FAILED (works stay published without audio): ${msg}`);
+      appendWorkerLog(env, `publish lane: audio follow-up FAILED ${jobIds.join(",")}: ${msg}`, now());
+      return { ...published, summary: `${published.summary}; audio follow-up FAILED: ${msg}` };
+    }
+    return published;
+  };
+
   let publishP: Promise<void> | null = null;
   const publishOne = async (jobId: string): Promise<void> => {
     const started = update(jobId, ["publish_pending"], (x) => (x.publish_wait = { ...x.publish_wait, since: x.publish_wait?.since ?? x.updated_at, started_at: isoLocal(now()) }), null);
@@ -625,6 +655,7 @@ export async function runWorker(env: QueueEnv, depsIn: WorkerDeps, opts: WorkerO
         published = { ok: false, summary: (e instanceof Error ? e.message : String(e)).slice(0, 500), release_id: null };
       }
       appendWorkerLog(env, `publish lane: end ${jobId} ${published.ok ? "ok" : "FAILED"}${published.release_id ? ` release ${published.release_id}` : ""}`, now());
+      if (published.ok) published = await runAudioFollowUp([jobId], [workId], published);
     }
     finishPublish(jobId, st, published);
   };
@@ -670,6 +701,7 @@ export async function runWorker(env: QueueEnv, depsIn: WorkerDeps, opts: WorkerO
     }
     appendWorkerLog(env, `publish lane: batch end ${published.ok ? "ok" : "FAILED"}${published.release_id ? ` release ${published.release_id}` : ""}`, now());
     if (published.ok) {
+      published = await runAudioFollowUp(runnable.map((m) => m.jobId), runnable.map((m) => m.workId!), published);
       for (const m of runnable) finishPublish(m.jobId, m.st, published);
       return;
     }

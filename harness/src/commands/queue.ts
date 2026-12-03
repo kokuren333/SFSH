@@ -19,6 +19,7 @@ import { runWorker, type WorkerDeps } from "../queue/worker.ts";
 import { loadWorkerConfig, parseConcurrency } from "../queue/workerConfig.ts";
 import { loadPublishConfig, type PublishConfig } from "../publish/config.ts";
 import { defaultPublishEnv, publishInitialized, publishSite, summarizePush } from "../publish/index.ts";
+import { followUpAudioAfterPublish } from "../audio/followup.ts";
 import { batchStatus, cancelBatch } from "../queue/batch/status.ts";
 import { batchHook } from "../queue/service.ts";
 
@@ -174,6 +175,35 @@ export function autoPublishHook(env: QueueEnv, cfgIn?: PublishConfig): WorkerDep
   };
 }
 
+/**
+ * Audio follow-up (2026-12-03): the publish lane's afterPublish dep, gated exactly like autoPublishHook.
+ * Generates the just-published works' reading audio and republishes once through the same publishSite,
+ * so a newly published work goes live WITH its player. Failure-isolated inside
+ * followUpAudioAfterPublish (it never throws; failures are logged and summarised only).
+ */
+export function autoAudioHook(env: QueueEnv, cfgIn?: PublishConfig): WorkerDeps["afterPublish"] {
+  let cfg: PublishConfig;
+  try {
+    cfg = cfgIn ?? loadPublishConfig();
+  } catch {
+    return undefined;
+  }
+  if (!cfg.production_enabled || cfg.mode !== "auto") return undefined;
+  if (process.env.NODE_TEST_CONTEXT && !cfgIn) return undefined;
+  const penv = { ...defaultPublishEnv(cfg), worksDir: env.worksDir, distDir: env.siteOut, ledgerPath: env.ledgerPath };
+  if (!publishInitialized(penv)) return undefined;
+  return async ({ workIds }) =>
+    followUpAudioAfterPublish({
+      worksDir: env.worksDir,
+      workIds,
+      republish: async () => {
+        const r = await publishSite(penv, { trigger: "worker", actor: "worker (audio follow-up)" });
+        return { ok: r.status === "pushed", release_id: r.release_id, summary: summarizePush(r) };
+      },
+      log: (s) => console.error(`worker: ${s}`),
+    });
+}
+
 export async function workerCommand(args: string[], env: QueueEnv = defaultQueueEnv()): Promise<number> {
   const opts: { once?: boolean; pollMs?: number; maxJobs?: number; concurrency?: number; signal?: AbortSignal } = {};
   for (let i = 0; i < args.length; i++) {
@@ -213,7 +243,7 @@ ${USAGE.worker}`);
   };
   process.on("SIGINT", onSig);
   try {
-    const s = await runWorker(env, { luna: getModelPort("luna"), haiku: getModelPort("haiku"), fetcher: createFetcher(), publish: autoPublishHook(env) }, opts);
+    const s = await runWorker(env, { luna: getModelPort("luna"), haiku: getModelPort("haiku"), fetcher: createFetcher(), publish: autoPublishHook(env), afterPublish: autoAudioHook(env) }, opts);
     if (s.tookOverFrom !== null) console.log(`worker: took over a stale lock (pid ${s.tookOverFrom})`);
     for (const r of s.recovered) console.log(`worker: recovered ${r}`);
     console.log(`worker: concurrency ${opts.concurrency} (peak ${s.peakSlots}); identified ${s.identified.length}; processed ${s.processed.map((p) => `${p.job_id}:${p.state}`).join(", ") || "none"}`);
