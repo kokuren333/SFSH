@@ -46,3 +46,9 @@ works/*/_rework-backup-*/
 
 # AMENDMENT 14: global model-call slots (runtime locks)
 /logs/model-slots/
+
+# Local runtime / operational state on the serving host (never tracked)
+/logs/
+/queue/
+/works/
+/.claude/
