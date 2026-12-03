@@ -92,7 +92,7 @@ export function loadSkinAllow(manifestPath = SKIN_MANIFEST): SkinAllow {
  * plus, when given, the staged per-work manifest (schema sfsh-audio-dist/1, written by stageWorks).
  * Missing manifests contribute nothing; malformed ones throw, like the pixel manifest.
  */
-export function loadAudioAllow(assetManifestPath = AUDIO_ASSET_MANIFEST, stagedManifestPath: string | undefined = STAGED_AUDIO_MANIFEST): Map<string, string> {
+export function loadAudioAllow(assetManifestPath = AUDIO_ASSET_MANIFEST, stagedManifestPath: string | null = STAGED_AUDIO_MANIFEST): Map<string, string> {
   const audio = new Map<string, string>();
   const sha = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f]{64}$/.test(v);
   try {
@@ -124,7 +124,10 @@ export function mergeAllow(skin: SkinAllow, audio: Map<string, string>): SkinAll
   return { files: skin.files, audio };
 }
 let defaultAllow: SkinAllow | null = null;
-const skinDefault = (): SkinAllow => (defaultAllow ??= loadSkinAllow());
+/** The default allow: the skin's pixel assets plus the committed read-aloud bed (both are
+ * repo-committed, sha256-pinned assets). Staged per-work audio is never part of the default —
+ * callers that verify a specific build pass it explicitly (harness build, publish verify). */
+const skinDefault = (): SkinAllow => (defaultAllow ??= mergeAllow(loadSkinAllow(), loadAudioAllow(AUDIO_ASSET_MANIFEST, null)));
 /** CSS url() target allowed in assets/site.css: exactly pixel/<name>.png for a listed PNG. */
 export function skinCssUrlAllowed(target: string, allow: SkinAllow): boolean {
   const m = /^pixel\/([a-z0-9-]+)\.png$/.exec(target);

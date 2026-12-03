@@ -28,11 +28,15 @@ function book(kind: 'nonfiction' | 'mixed' = 'nonfiction'): PublicWork {
 }
 
 test('A18: nonfiction top is a complete static chaptered reading of selected prose, with stance separation', () => {
-  const w = book(), before = JSON.stringify(w), body = bookWorkBody(w).__raw;
+  const w = book();
+  // The read-aloud host (with generated audio) sits between the work head and the chapter nav.
+  w.tts_audio = { src: 'audio/voice.mp3', duration: 9, voice: 'kokuren_3rd', cues: [{ index: 0, key: 'book/summary/0/0', source: '問いから結論へ進む要旨です。', start: 0, end: 9 }] };
+  const before = JSON.stringify(w);
+  const body = bookWorkBody(w).__raw;
   assert.match(body, /<article class="book-reading"/);
   assert.match(body, /目次（全2章）/);
   assert.match(body, /第1章[\s\S]*中心命題[\s\S]*第2章[\s\S]*批判と反論/);
-  assert.ok(body.indexOf('book-reading') < body.indexOf('nav-cards'));
+  assert.ok(body.indexOf('class="tts-host"') >= 0 && body.indexOf('class="tts-host"') < body.indexOf('nav-cards'));
   for (const p of w.book!.pages) for (const b of p.blocks) for (const para of b.paragraphs) assert.ok(body.includes(para), para);
   assert.match(body, /著者の主張/); assert.match(body, /出典で確認した事実/); assert.match(body, /ハーネスの解釈/);
   assert.doesNotMatch(body, /<table|book-connection|sources\/#|あらすじ|結末のネタバレ/);
