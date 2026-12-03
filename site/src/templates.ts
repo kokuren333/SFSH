@@ -1,5 +1,6 @@
 import { kindLabel, bookWorkBody, bookNav, bookSummary } from "./book.ts";
 import { sourceCards, sourceFooter } from './sources.ts';
+import { ttsHost } from './tts-host.ts';
 import { createHash } from 'node:crypto';
 import { html } from './html.ts';
 import type { Raw } from './html.ts';
@@ -19,6 +20,8 @@ export const spoilerLabel = (s: Spoiler): string => ({ none: 'ネタバレなし
 export function spoiler(s: Spoiler, body: Raw): Raw {
   return s === 'ending' ? html`<details class="spoiler"><summary>結末に触れる内容（クリックで表示）</summary>${body}</details>` : html`${s === 'mid' ? html`<p class="spoiler-label">中盤のネタバレ</p>` : null}${body}`;
 }
+/** Read-aloud hook (non-visual attribute): only the epistemic category names, never the grade (client/tts.ts). */
+const ttsSay = (eps: Epistemic[], tokens: DesignTokens): string => eps.map(ep => tokens.semantic.epistemic[ep].label).join('、');
 export function badge(ep: Epistemic, tokens: DesignTokens, grade?: string): Raw {
   const e = tokens.semantic.epistemic[ep];
   return html`<span class="epistemic ep-${ep}">${e.mark} ${e.label}${grade ? html` · 信頼度 ${grade}` : null}</span>`;
@@ -40,7 +43,7 @@ function block(b: TextBlock, tokens: DesignTokens, work: PublicWork): Raw {
   const grade = evidenceGrade(work, b.based_on);
   // A10 writing spec v2: body text is continuous prose — a section (subheading + ordinary paragraphs), not a card.
   // The epistemic mark and grade stay as a quiet line under the section (fact / interpretation layers, C-6).
-  return spoiler(b.spoiler, html`<section class="text-block prose" id="${b.id}">${b.heading ? html`<h2>${b.heading}</h2>` : null}${b.paragraphs.map(p => html`<p>${p}</p>`)}<div class="evidence-grade">${badge(b.epistemic, tokens)}<span class="evidence-grade__text">${grade ? html`根拠要素の信頼度: ${grade}` : html`信頼度: 未付与`}</span></div></section>`);
+  return spoiler(b.spoiler, html`<section class="text-block prose" id="${b.id}">${b.heading ? html`<h2>${b.heading}</h2>` : null}${b.paragraphs.map(p => html`<p>${p}</p>`)}<div class="evidence-grade" data-tts-say="${ttsSay([b.epistemic], tokens)}">${badge(b.epistemic, tokens)}<span class="evidence-grade__text">${grade ? html`根拠要素の信頼度: ${grade}` : html`信頼度: 未付与`}</span></div></section>`);
 }
 /** S2 analysis prose (CP-026): always labelled 「独自分析」 with the sfsh_analysis mark, never by color alone. */
 function analysisBlock(text: string | null, tokens: DesignTokens): Raw | null {
@@ -59,11 +62,11 @@ export const commonPages = [
   { dir: 'spoilers', title: 'ネタバレについて' },
 ] as const;
 /** rootOverride: link prefix used instead of the relative one (404.html is served by Pages at any depth, M5). */
-export function layout(site: SiteSettings, path: string, title: string, body: Raw, script?: string, phase = false, rootOverride?: string): string {
+export function layout(site: SiteSettings, path: string, title: string, body: Raw, script?: string, phase = false, rootOverride?: string, favicon = false): string {
   const p = rootOverride ?? prefixFor(path), name = displayName(site);
   const nav = html`<nav aria-label="グローバル"><a href="${p}">トップ</a><a href="${p}works/">作品索引</a><a href="${p}genres/">ジャンル</a><a href="${p}about/">このサイトについて</a></nav>`;
   return html`<!doctype html>
-<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="sfsh-root" content="${p}"><title>${title} | ${name}</title><link rel="stylesheet" href="${p}assets/site.css">${script ? html`<script type="module" src="${p}assets/client/${script}.js"></script>` : null}${phase ? html`<script type="module" src="${p}assets/client/phase.js"></script>` : null}</head><body><header class="site-header"><a class="site-name" href="${p}">${name}</a>${searchForm(p, 'header-q')}<details class="mobile-menu"><summary>メニュー</summary>${nav}</details><div class="wide-nav">${nav}</div></header><main class="text-column"><h1>${title}</h1>${body}</main><footer class="site-footer"><p>非公式・独自分析サイト</p><nav aria-label="サイト情報">${commonPages.map(c => html`<a href="${p}${c.dir}/">${c.title}</a>`)}<a href="${p}sitemap/">サイトマップ</a></nav></footer></body></html>`.__raw + '\n';
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="sfsh-root" content="${p}"><title>${title} | ${name}</title>${favicon ? html`<link rel="icon" href="${p}favicon.ico" sizes="16x16 32x32 48x48">` : null}<link rel="stylesheet" href="${p}assets/site.css">${script ? html`<script type="module" src="${p}assets/client/${script}.js"></script>` : null}${phase ? html`<script type="module" src="${p}assets/client/phase.js"></script>` : null}</head><body><header class="site-header"><a class="site-name" href="${p}">${name}</a>${searchForm(p, 'header-q')}<details class="mobile-menu"><summary>メニュー</summary>${nav}</details><div class="wide-nav">${nav}</div></header><main class="text-column"><h1>${title}</h1>${body}</main><footer class="site-footer"><p>非公式・独自分析サイト</p><nav aria-label="サイト情報">${commonPages.map(c => html`<a href="${p}${c.dir}/">${c.title}</a>`)}<a href="${p}sitemap/">サイトマップ</a></nav></footer></body></html>`.__raw + '\n';
 }
 function label(index: SiteInputIndex, axis: 'genres' | 'tags' | 'media', slug: string): string {
   return index.vocab[axis].find(v => v.slug === slug)?.label || slug;
@@ -253,7 +256,7 @@ function synopsisSection(work: PublicWork, tokens: DesignTokens): Raw | null {
   const toc = html`<details class="synopsis-toc"><summary>目次（全${s.chapters.length}章）</summary><ol>${s.chapters.map((c, i) => html`<li><a href="#${c.id}">第${i + 1}章 ${c.heading}</a></li>`)}</ol></details>`;
   const chapter = (c: NonNullable<PublicWork['pages']['synopsis']>['chapters'][number], i: number) =>
     html`<section class="synopsis-chapter" id="${c.id}" aria-labelledby="${c.id}-h"><h3 id="${c.id}-h"><span class="synopsis-chapter__no">第${i + 1}章</span>${c.heading}</h3>${c.blocks.map(b => html`<section class="synopsis-section" id="${b.id}">${b.heading ? html`<h4>${b.heading}</h4>` : null}${para(b)}</section>`)}</section>`;
-  return html`<section class="synopsis" aria-labelledby="synopsis-h"><h2 id="synopsis-h">あらすじ（全編・ネタバレ）</h2><p class="synopsis-warning" role="note"><strong>ネタバレ注意:</strong> このあらすじは物語の冒頭から結末までを明かします。調査で確認できた出来事の範囲で構成しています。<a href="#after-synopsis">あらすじを飛ばす</a></p>${s.intro.length ? html`<div class="synopsis-intro">${s.intro.map(para)}</div>` : null}${toc}${s.chapters.map(chapter)}<div class="evidence-grade">${eps.map(ep => badge(ep, tokens))}<span class="evidence-grade__text">${grade ? html`根拠要素の信頼度: ${grade}` : html`信頼度: 未付与`}</span></div></section>`;
+  return html`<section class="synopsis" aria-labelledby="synopsis-h"><h2 id="synopsis-h">あらすじ（全編・ネタバレ）</h2><p class="synopsis-warning" role="note"><strong>ネタバレ注意:</strong> このあらすじは物語の冒頭から結末までを明かします。調査で確認できた出来事の範囲で構成しています。<a href="#after-synopsis">あらすじを飛ばす</a></p>${s.intro.length ? html`<div class="synopsis-intro">${s.intro.map(para)}</div>` : null}${toc}${s.chapters.map(chapter)}<div class="evidence-grade" data-tts-say="${ttsSay(eps, tokens)}">${eps.map(ep => badge(ep, tokens))}<span class="evidence-grade__text">${grade ? html`根拠要素の信頼度: ${grade}` : html`信頼度: 未付与`}</span></div></section>`;
 }
 export function workBody(work: PublicWork, index: SiteInputIndex, tokens: DesignTokens): Raw {
   if (work.work.kind === "nonfiction") return bookWorkBody(work);
@@ -271,7 +274,7 @@ export function workBody(work: PublicWork, index: SiteInputIndex, tokens: Design
   const info = html`<section class="card work-info"><h2>作品情報</h2><dl class="facts">${facts}</dl></section>`;
   const more = others.length ? html`<section class="more-pages" aria-labelledby="more-h"><h2 id="more-h">さらに読む</h2><ul class="nav-list" aria-label="そのほかのページ">${others.map(k => navRow(work, k, ''))}</ul></section>` : null;
   const gaps = work.gaps.length ? html`<details class="help"><summary>情報不足で載せていない観点（${work.gaps.length}件）</summary><ul>${work.gaps.map(g => html`<li>この観点は情報不足のため未掲載: ${g.aspect_label}</li>`)}</ul></details>` : null;
-  return html`${head}${work.book ? html`${work.work.kind === "mixed" ? html`${bookSummary(work)}${bookNav(work)}<h2>物語として読む</h2>` : bookNav(work)}` : null}${nav}${synopsisSection(work, tokens)}<div class="overview" id="after-synopsis">${work.pages.overview.map(b => block(b, tokens, work))}</div>${info}${more}${sourceFooter("./")}${legend(tokens)}${gaps}<p class="disclaimer">非公式・独自分析サイト</p>`;
+  return html`${head}${ttsHost()}${work.book ? html`${work.work.kind === "mixed" ? html`${bookNav(work)}${bookSummary(work)}<h2>物語として読む</h2>` : bookNav(work)}` : null}${nav}${info}${more}${sourceFooter("./")}${legend(tokens)}${gaps}${synopsisSection(work, tokens)}<div class="overview" id="after-synopsis">${work.pages.overview.map(b => block(b, tokens, work))}</div><p class="disclaimer">非公式・独自分析サイト</p>`;
 }
 export function subpageBody(work: PublicWork, page: Subpage, tokens: DesignTokens, module: FigureModule | null): Raw {
   const crumbs = html`<nav class="breadcrumbs" aria-label="パンくず"><a href="../../../">トップ</a> › <a href="../../../works/">作品索引</a> › <a href="../">${work.work.title}</a> › ${subpages[page]}</nav>`;

@@ -30,11 +30,53 @@
  *  - JSON: strings with A-2(a) matches                                     → (A-2(a) kind) → stripped (re-serialized)
  *  - other text: data:image|audio|video URIs                               → data_uri   → stripped
  * Text nodes of HTML are not scanned (the renderer escapes all text, so a URL there is inert text, not an embed).
+ *
+ * AMENDMENT 19 (2026-11-30, the owner-approved CyberSprite pixel-art skin) is the ONLY exception. The renderer's own
+ * pixel assets listed in site/src/design/pixel/manifest.json pass when (1) the file sits at the listed output path
+ * (assets/pixel/<name>.png or favicon.ico) and its full sha256 equals the listed one, (2) a url() in assets/site.css
+ * is exactly pixel/<name>.png for a listed PNG, (3) <link rel="icon"> points at the listed favicon.ico (relative or
+ * root-relative path, no attributes other than rel / href / sizes / type). Everything else above still applies:
+ * any other image, a listed name with other bytes, a url() in any other file or to any other target.
  */
 import { mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { MEDIA_EXTENSIONS, RE, stripMedia } from "./a2.ts";
+import { fileURLToPath } from "node:url";
+
+// ------------------------------------------------------------------ AMENDMENT 19: the skin's own pixel assets
+export interface SkinAllow {
+  /** dist-relative output path → full sha256 (hex). */
+  files: Map<string, string>;
+}
+export const SKIN_MANIFEST = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "site", "src", "design", "pixel", "manifest.json");
+export const NO_SKIN: SkinAllow = { files: new Map() };
+/** Reads the allow-list (site/src/design/pixel/manifest.json). A missing manifest allows nothing. */
+export function loadSkinAllow(manifestPath = SKIN_MANIFEST): SkinAllow {
+  let m: { schema?: string; files?: { out?: unknown; sha256?: unknown }[] };
+  try {
+    m = JSON.parse(readFileSync(manifestPath, "utf8"));
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === "ENOENT") return NO_SKIN;
+    throw e;
+  }
+  if (m.schema !== "sfsh-pixel/1" || !Array.isArray(m.files)) throw new Error("A-2: invalid pixel manifest");
+  const files = new Map<string, string>();
+  for (const f of m.files) {
+    if (typeof f.out !== "string" || typeof f.sha256 !== "string" || !/^[0-9a-f]{64}$/.test(f.sha256)) throw new Error("A-2: invalid pixel manifest entry");
+    if (!(f.out === "favicon.ico" || /^assets\/pixel\/[a-z0-9-]+\.png$/.test(f.out))) throw new Error("A-2: pixel manifest path outside assets/pixel/ and favicon.ico");
+    files.set(f.out, f.sha256);
+  }
+  return { files };
+}
+let defaultAllow: SkinAllow | null = null;
+const skinDefault = (): SkinAllow => (defaultAllow ??= loadSkinAllow());
+/** CSS url() target allowed in assets/site.css: exactly pixel/<name>.png for a listed PNG. */
+export function skinCssUrlAllowed(target: string, allow: SkinAllow): boolean {
+  const m = /^pixel\/([a-z0-9-]+)\.png$/.exec(target);
+  return !!m && allow.files.has(`assets/pixel/${m[1]}.png`);
+}
+const FAVICON_HREF = /^(?:\.\/|(?:\.\.\/)+|\/(?:[A-Za-z0-9._~-]+\/)*)?favicon\.ico$/;
 
 export type DistKind =
   | "media_file"
@@ -154,7 +196,7 @@ function closeParen(s: string, open: number): number {
 }
 
 /** Remove media declarations / imports from CSS text (a stylesheet, a <style> body, or a style attribute value). */
-export function sanitizeCss(css: string): { out: string; hits: Hit[] } {
+export function sanitizeCss(css: string, allowUrl?: (target: string) => boolean): { out: string; hits: Hit[] } {
   const comments: Range[] = [...css.matchAll(/\/\*[\s\S]*?(?:\*\/|$)/g)].map((m) => [m.index, m.index + m[0].length]);
   const inComment = (i: number) => comments.some(([a, b]) => i >= a && i < b);
   const ranges: Range[] = [];
@@ -173,6 +215,10 @@ export function sanitizeCss(css: string): { out: string; hits: Hit[] } {
     if (inComment(m.index) || inRanges(m.index)) continue;
     const open = m.index + m[0].length - 1;
     if (m[1].toLowerCase() === "url" && /^\(\s*['"]?\s*#/.test(css.slice(open))) continue;
+    if (allowUrl && m[1].toLowerCase() === "url") {
+      const arg = /^\(\s*(?:"([^"\\]*)"|'([^'\\]*)'|([^'"()\s\\]+))\s*\)/.exec(css.slice(open));
+      if (arg && allowUrl(arg[1] ?? arg[2] ?? arg[3])) continue; // AMENDMENT 19: the skin's own pixel PNG
+    }
     let start = Math.max(css.lastIndexOf(";", m.index), css.lastIndexOf("{", m.index), css.lastIndexOf("}", m.index)) + 1;
     while (start < m.index && /\s/.test(css[start])) start++;
     let end = closeParen(css, open);
@@ -281,7 +327,7 @@ const META_MEDIA = /^(?:og:(?:image|video|audio)|twitter:(?:image|player)|msappl
 const hasMatch = (re: () => RegExp, v: string) => re().test(v);
 const hasCssUrl = (v: string) => /(?<![\w-])url\(\s*(?!['"]?\s*#)/i.test(v) || /(?<![\w-])(?:-webkit-)?image-set\(/i.test(v);
 
-export function sanitizeMarkup(s: string): { out: string; hits: Hit[] } {
+export function sanitizeMarkup(s: string, allow: SkinAllow = NO_SKIN): { out: string; hits: Hit[] } {
   const toks = tokenize(s);
   const edits: { range: Range; text: string }[] = [];
   const hits: Hit[] = [];
@@ -335,6 +381,8 @@ export function sanitizeMarkup(s: string): { out: string; hits: Hit[] } {
     }
     if (t.name === "link") {
       const rel = attr("rel") ?? "";
+      // AMENDMENT 19: <link rel="icon" href="…favicon.ico"> to the skin's listed favicon passes (nothing else does).
+      if (rel.trim().toLowerCase() === "icon" && allow.files.has("favicon.ico") && FAVICON_HREF.test(attr("href") ?? "") && attrs.every((a) => ["rel", "href", "sizes", "type"].includes(a.name)) && /^(?:image\/(?:x-icon|vnd\.microsoft\.icon))?$/.test(attr("type") ?? "")) continue;
       const as = (attr("as") ?? "").toLowerCase();
       const href = attr("href") ?? "";
       if (LINK_ICON.test(rel) || ["image", "audio", "video", "track"].includes(as) || attr("imagesrcset") !== null || hasMatch(RE.dataUri, href) || hasMatch(RE.mediaUrl, href) || /\.(?:png|jpe?g|gif|webp|avif|ico|svg|mp3|mp4|webm)(?:[?#]|$)/i.test(href)) {
@@ -437,15 +485,17 @@ interface FileResult {
   next: "delete" | string | null;
 }
 
-export function processFile(rel: string, buf: Buffer): FileResult {
+export function processFile(rel: string, buf: Buffer, allow: SkinAllow = skinDefault()): FileResult {
   const ext = path.extname(rel).slice(1).toLowerCase();
+  const listed = allow.files.get(rel);
+  if (listed !== undefined && createHash("sha256").update(buf).digest("hex") === listed) return { hits: [], next: null }; // AMENDMENT 19
   if (MEDIA_EXT.has(ext)) return { hits: [{ kind: "media_file", sha256: h16(buf), action: "delete" }], next: "delete" };
   if (mediaMagic(buf)) return { hits: [{ kind: "media_magic", sha256: h16(buf), action: "delete" }], next: "delete" };
   if (FONT_EXT.has(ext)) return { hits: [], next: null };
   const text = buf.toString("utf8");
   let r: { out: string; hits: Hit[] };
-  if (MARKUP_EXT.has(ext)) r = sanitizeMarkup(text);
-  else if (CSS_EXT.has(ext)) r = sanitizeCss(text);
+  if (MARKUP_EXT.has(ext)) r = sanitizeMarkup(text, allow);
+  else if (CSS_EXT.has(ext)) r = sanitizeCss(text, rel === "assets/site.css" ? (u) => skinCssUrlAllowed(u, allow) : undefined);
   else if (JS_EXT.has(ext)) r = { out: text, hits: scanJs(text) };
   else if (JSON_EXT.has(ext)) r = sanitizeJson(text);
   else r = sanitizeText(text);
@@ -463,14 +513,14 @@ function listAll(root: string, rel = ""): string[] {
 }
 
 /** Scan a build output directory (no writes). */
-export function scanDist(dir: string): DistFinding[] {
+export function scanDist(dir: string, allow: SkinAllow = skinDefault()): DistFinding[] {
   const out: DistFinding[] = [];
-  for (const rel of listAll(dir)) for (const h of processFile(rel, readFileSync(path.join(dir, rel))).hits) out.push({ file: rel, ...h });
+  for (const rel of listAll(dir)) for (const h of processFile(rel, readFileSync(path.join(dir, rel)), allow).hits) out.push({ file: rel, ...h });
   return out;
 }
 
 /** Apply the removals for the files named in `findings`. Unremovable findings are returned (never "fixed"). */
-export function sanitizeDist(dir: string, findings: DistFinding[]): { removed: number; unremovable: DistFinding[] } {
+export function sanitizeDist(dir: string, findings: DistFinding[], allow: SkinAllow = skinDefault()): { removed: number; unremovable: DistFinding[] } {
   let removed = 0;
   const unremovable: DistFinding[] = [];
   for (const rel of [...new Set(findings.map((f) => f.file))]) {
@@ -481,7 +531,7 @@ export function sanitizeDist(dir: string, findings: DistFinding[]): { removed: n
     } catch {
       continue;
     }
-    const r = processFile(rel, buf);
+    const r = processFile(rel, buf, allow);
     for (const h of r.hits) {
       if (h.action === "unremovable") unremovable.push({ file: rel, ...h });
       else removed++;
@@ -496,11 +546,11 @@ export function sanitizeDist(dir: string, findings: DistFinding[]): { removed: n
  * Build step (harness/src/site/build.ts): scan → sanitize → rescan, report to `reportPath` (outside dist).
  * Throws (build failure) when something cannot be removed or a finding remains.
  */
-export function applyA2ToDist(dir: string, reportPath: string, now: Date = new Date()): DistA2Report {
+export function applyA2ToDist(dir: string, reportPath: string, now: Date = new Date(), allow: SkinAllow = skinDefault()): DistA2Report {
   const files = listAll(dir).length;
-  const detected = scanDist(dir);
-  const san = detected.length ? sanitizeDist(dir, detected) : { removed: 0, unremovable: [] };
-  const residual = detected.length ? scanDist(dir) : [];
+  const detected = scanDist(dir, allow);
+  const san = detected.length ? sanitizeDist(dir, detected, allow) : { removed: 0, unremovable: [] };
+  const residual = detected.length ? scanDist(dir, allow) : [];
   const report: DistA2Report = {
     schema: "sfsh-a2-dist/1",
     checked_at: now.toISOString(),

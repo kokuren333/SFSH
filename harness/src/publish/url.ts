@@ -150,6 +150,7 @@ const TYPES: Record<string, string> = {
   xml: "application/xml; charset=utf-8",
   woff2: "font/woff2",
   ico: "image/x-icon",
+  png: "image/png",
 };
 
 export interface PagesServer {

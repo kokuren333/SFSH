@@ -15,6 +15,22 @@ export interface DesignTokens {
    * surface = chips / quiet panels, border = card outlines and dividers, text = body, sub = secondary text.
    */
   color: { bg: Hex; surface: Hex; border: Hex; text: Hex; sub: Hex; accent: Hex };
+  /**
+   * AMENDMENT 19 (2026-11-30): the "Circuit White" pixel-art skin (harness_contracts/DESIGN_SPEC.md §2). `colors` are the
+   * extra core tokens and `warning` the fixed warning tokens, emitted verbatim as CSS custom properties after the UI
+   * colors. `palette` = the allowed values (CyberSprite 12 + 4 additions); `pairs` = contrast pairs checked by
+   * `sfsh design check` (text 4.5 / large-text 3 / ui 3 / decorative report only). Optional: without it the site is unskinned.
+   */
+  skin?: {
+    name: string;
+    source?: string;
+    palette: Hex[];
+    colors: Record<string, Hex>;
+    warning: Record<string, Hex>;
+    warning_whitelist: string[];
+    pairs: { fg: string; bg: string; kind: "text" | "large-text" | "ui" | "decorative" }[];
+    thresholds: Record<string, number | null>;
+  };
   semantic: {
     /** Epistemic classes (2.3): 4 colors + label + mark (never color alone). */
     epistemic: Record<"canon" | "consensus" | "fan_theory" | "sfsh_analysis", { color: Hex; label: string; mark: string }>;

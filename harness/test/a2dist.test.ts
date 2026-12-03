@@ -47,8 +47,11 @@ test("our renderer output has zero A-2 findings (fixture works and the real work
   assert.ok(realSummary.works >= 1);
   assert.deepEqual(scanDist(fixtureOut), []);
   assert.deepEqual(scanDist(realOut), []);
-  const exts = new Set((await listFiles(realOut)).map((f) => path.extname(f) || f));
-  for (const e of exts) assert.ok([".html", ".css", ".js", ".json", ".txt", ".nojekyll"].includes(e), `unexpected output type ${e}`);
+  const realFiles = await listFiles(realOut);
+  const exts = new Set(realFiles.map((f) => path.extname(f) || f));
+  for (const e of exts) assert.ok([".html", ".css", ".js", ".json", ".txt", ".nojekyll", ".png", ".ico"].includes(e), `unexpected output type ${e}`);
+  // AMENDMENT 19: PNG / ICO only as the skin's listed assets
+  for (const f of realFiles.filter((x) => /\.(png|ico)$/.test(x))) assert.match(f, /^assets\/pixel\/[a-z0-9-]+\.png$|^favicon\.ico$/, f);
   const html = (await listFiles(realOut)).filter((f) => f.endsWith(".html")).map((f) => readFileSync(path.join(realOut, f), "utf8")).join("\n");
   assert.ok(html.includes("<svg"), "real output contains inline figure SVGs (scanned, not flagged)");
   const rep = JSON.parse(readFileSync(path.join(root, "a2_real.json"), "utf8")) as DistA2Report;

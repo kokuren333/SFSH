@@ -2,7 +2,8 @@
  * WP-5.1 push-pre verification (a)–(g) of a built `dist/` (REQUIREMENTS §6.3-4, §6.1, §6.5, §5.1 A-2).
  * Pure and deterministic: reads `distDir` and `worksDir`, never writes anything. Everything except (f) blocks.
  *
- *  (a) file types: extension allow-list (html css js json svg txt xml woff2 ico, case-insensitive) + the root
+ *  (a) file types: extension allow-list (html css js json svg txt xml woff2 ico, case-insensitive; png only at the paths
+ *      listed in the skin's pixel manifest, AMENDMENT 19) + the root
  *      `.nojekyll`; any other dotfile / dot-directory, extension-less file, symlink or special file blocks.
  *  (b) only Public-set works appear: `dist/works/<id>/` dirs, catalog.json work_ids and same-site
  *      `works/<id>/` link targets must be in P; the work_id of every known non-P work must not occur in any
@@ -25,7 +26,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { parseAttrs, scanDist, tokenize, type Tok } from "../check/dist.ts";
+import { loadSkinAllow, parseAttrs, scanDist, tokenize, type SkinAllow, type Tok } from "../check/dist.ts";
 
 export type CheckId = "a" | "b" | "c" | "d" | "e" | "f" | "g";
 export interface VerifyFinding {
@@ -39,6 +40,8 @@ export interface VerifyOptions {
   worksDir: string;
   /** Previous published snapshot size for (f); null/undefined = first publish (no warning). */
   previous?: { files: number; bytes: number } | null;
+  /** AMENDMENT 19: the skin's pixel allow-list (default: site/src/design/pixel/manifest.json). */
+  skinAllow?: SkinAllow;
   /** Emails allowed by explicit owner config (default none). */
   allowEmails?: string[];
   now?: () => Date;
@@ -61,7 +64,7 @@ export interface VerifyReport {
 export const ALLOWED_EXTENSIONS = ["html", "css", "js", "json", "svg", "txt", "xml", "woff2", "ico"] as const;
 const ALLOWED_EXT = new Set<string>(ALLOWED_EXTENSIONS);
 /** Allowed binary types: not scanned as text. */
-const BINARY_EXT = new Set(["woff2", "ico"]);
+const BINARY_EXT = new Set(["woff2", "ico", "png"]);
 const MARKUP_EXT = new Set(["html", "htm", "xhtml", "xml", "svg"]);
 const CSS_EXT = new Set(["css"]);
 const JS_EXT = new Set(["js", "mjs", "cjs"]);
@@ -276,7 +279,7 @@ function walk(root: string, rel = ""): DistEntry[] {
 
 // ------------------------------------------------------------------ (a)
 
-function checkFileTypes(entries: DistEntry[]): VerifyFinding[] {
+function checkFileTypes(entries: DistEntry[], skin: SkinAllow): VerifyFinding[] {
   const out: VerifyFinding[] = [];
   const dotDirs: string[] = [];
   const inDotDir = (rel: string) => dotDirs.some((d) => rel.startsWith(d + "/"));
@@ -306,6 +309,7 @@ function checkFileTypes(entries: DistEntry[]): VerifyFinding[] {
     }
     const ext = extOf(name);
     if (!ext) f("no_extension", "files without an extension are not publishable");
+    else if (ext === "png" && skin.files.has(e.rel)) continue; // AMENDMENT 19: the skin's listed pixel PNGs (bytes checked by (e))
     else if (!ALLOWED_EXT.has(ext)) f("extension_not_allowed", `extension .${ext} is not in the allow-list (${ALLOWED_EXTENSIONS.join(", ")})`);
   }
   return out;
@@ -605,7 +609,8 @@ export function verifyDist(opts: VerifyOptions): VerifyReport {
   const bytes = files.reduce((s, e) => s + e.size, 0);
 
   // (a)
-  for (const f of checkFileTypes(entries)) add(f);
+  const skin = opts.skinAllow ?? loadSkinAllow();
+  for (const f of checkFileTypes(entries, skin)) add(f);
 
   // text files (regular files that are not allowed binary types)
   const texts = new Map<string, string>();
@@ -676,7 +681,7 @@ export function verifyDist(opts: VerifyOptions): VerifyReport {
   // (e)
   if (entries.length) {
     try {
-      for (const f of scanDist(dist)) add({ check: "e", file: f.file, kind: `a2_${f.kind}`, detail: `A-2 ${f.kind} (sha256 ${f.sha256})` });
+      for (const f of scanDist(dist, skin)) add({ check: "e", file: f.file, kind: `a2_${f.kind}`, detail: `A-2 ${f.kind} (sha256 ${f.sha256})` });
     } catch (e) {
       add({ check: "e", file: null, kind: "a2_scan_error", detail: `A-2 scan failed: ${(e as NodeJS.ErrnoException).code ?? "error"}` });
     }

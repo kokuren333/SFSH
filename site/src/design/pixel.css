@@ -1,0 +1,125 @@
+/*
+ * Skin "Circuit White" — pixel-art layer (AMENDMENT 19, 2026-11-30; harness_contracts/DESIGN_SPEC.md §1・§7-8).
+ * Adapted from sfmh/design/tokens/pixel.css to this renderer's classes. Concatenated last before the read-aloud CSS.
+ * Assets: site/src/design/pixel/<name>.png (drawn with CyberSprite in sfsh/design_skin/pixel), copied by the renderer
+ * to assets/pixel/ and referenced relative to assets/site.css by the path pixel/<name>.png. Each PNG's sha256 is in
+ * site/src/design/pixel/manifest.json, which is also the A-2 allow-list (harness/src/check/dist.ts).
+ *
+ * Rules (`sfsh design check` + the pixel check in the browser suite):
+ *   - decoration and wayfinding only: logo, navigation icons, headings outside the body, card arrows, dividers.
+ *     Never inside the body text or data figures (.synopsis-chapter, .synopsis-intro, .synopsis-section, .overview,
+ *     .text-block, .analysis, .element, .person, .book-reading chapters, .spoiler, .evidence-grade, .work-info,
+ *     figures / svg / tables / .fc cards).
+ *   - integer scale only (x1 or x2) + image-rendering: pixelated.
+ *   - no color here at all; images only by the path pixel/<name>.png.
+ * Native sizes: logo-header 72x20, icons 16x16, motif-header-strip 32x8, motif-divider 64x7.
+ */
+
+:root {
+  --asset-logo: url("pixel/logo-header.png");
+  --asset-header-motif: url("pixel/motif-header-strip.png");
+}
+
+/* ---------- header: circuit strip (x2, repeat-x) and logo (x2) ---------- */
+.site-header {
+  background-size: 64px 16px;
+  image-rendering: pixelated;
+  padding-block-end: calc(var(--space-s) + 16px);
+}
+.site-name { font-size: 0; line-height: 0; }   /* the site-name text stays the link's accessible name */
+.site-name::before {
+  content: ""; display: inline-block;
+  width: 144px; height: 40px;
+  background-image: var(--asset-logo); background-repeat: no-repeat; background-size: 144px 40px;
+  image-rendering: pixelated;
+}
+
+/* ---------- 16px icons (x1) before a text label ---------- */
+.site-header nav > a::before,
+.site-footer nav > a[href$="about/"]::before,
+.site-footer nav > a[href$="sitemap/"]::before,
+.mobile-menu > summary::before,
+.synopsis-toc > summary::before,
+.text-column > a[href$="works/"]::before,
+.sibling-pages > h2::before,
+.nav-card[href$="sources/"] .nav-card__title::before,
+.nav-row[href$="sources/"] .nav-row__title::before {
+  content: ""; display: inline-block; flex: none;
+  width: 16px; height: 16px; margin-inline-end: 6px; vertical-align: -2px;
+  background-repeat: no-repeat; background-size: 16px 16px; background-position: 0 0;
+  image-rendering: pixelated;
+}
+/* global navigation: the template's fixed four links (トップ / 作品索引 / ジャンル / このサイトについて) */
+.site-header nav > a:nth-child(1)::before { background-image: url("pixel/icon-home.png"); image-rendering: pixelated; }
+.site-header nav > a:nth-child(2)::before { background-image: url("pixel/icon-list.png"); image-rendering: pixelated; }
+.site-header nav > a:nth-child(3)::before { background-image: url("pixel/icon-hub.png"); image-rendering: pixelated; }
+.site-header nav > a:nth-child(4)::before { background-image: url("pixel/icon-about.png"); image-rendering: pixelated; }
+.site-footer nav > a[href$="about/"]::before { background-image: url("pixel/icon-about.png"); }
+.site-footer nav > a[href$="sitemap/"]::before { background-image: url("pixel/icon-list.png"); }
+.mobile-menu > summary::before { background-image: url("pixel/icon-menu.png"); }
+.synopsis-toc > summary::before { background-image: url("pixel/icon-list.png"); }
+.text-column > a[href$="works/"]::before { background-image: url("pixel/icon-list.png"); }
+.sibling-pages > h2::before { background-image: url("pixel/icon-related.png"); }
+.nav-card[href$="sources/"] .nav-card__title::before,
+.nav-row[href$="sources/"] .nav-row__title::before { background-image: url("pixel/icon-source.png"); }
+
+/* search fields: magnifier inside the left padding (header form and the search page) */
+.search-controls input[type="search"],
+#search-filters #query {
+  background-image: url("pixel/icon-search.png");
+  background-repeat: no-repeat; background-position: 12px center; background-size: 16px 16px;
+  padding-inline-start: 36px;
+  image-rendering: pixelated;
+}
+
+/* external links in the per-work source list (the aggregated sources page) */
+.sources a[href^="http"]::after {
+  content: ""; display: inline-block;
+  width: 16px; height: 16px; margin-inline-start: 4px; vertical-align: -2px;
+  background: url("pixel/icon-external.png") no-repeat 0 0 / 16px 16px;
+  image-rendering: pixelated;
+}
+
+/* ---------- section headings outside the body: 16x16 x2 ---------- */
+.essence > h2::before,
+.source-summary > h2::before,
+.more-pages > h2::before,
+.text-column > section:not(.index-group):has(> .work-list) > h2::before,
+.text-column > section:has(> .entrances a[href*="genres/"]) > h2::before,
+.text-column > section:has(> .entrances a[href*="media/"]) > h2::before {
+  content: ""; display: inline-block;
+  width: 32px; height: 32px; margin-inline-end: 8px; vertical-align: -7px;
+  background-repeat: no-repeat; background-size: 32px 32px;
+  image-rendering: pixelated;
+}
+.essence > h2::before { background-image: url("pixel/icon-related.png"); }
+.source-summary > h2::before { background-image: url("pixel/icon-source.png"); }
+.more-pages > h2::before { background-image: url("pixel/icon-list.png"); }
+.text-column > section:not(.index-group):has(> .work-list) > h2::before { background-image: url("pixel/icon-new.png"); }
+.text-column > section:has(> .entrances a[href*="genres/"]) > h2::before { background-image: url("pixel/icon-hub.png"); }
+.text-column > section:has(> .entrances a[href*="media/"]) > h2::before { background-image: url("pixel/icon-type.png"); }
+
+/* ---------- card arrows (x1): work rows and the analysis cards ---------- */
+.work-row { padding-inline-end: 40px; }
+.work-row::after,
+.nav-card::after {
+  content: ""; position: absolute; width: 16px; height: 16px;
+  background: url("pixel/icon-chevron-right.png") no-repeat 0 0 / 16px 16px;
+  image-rendering: pixelated; pointer-events: none;
+}
+.work-row::after { right: 16px; top: calc(50% - 8px); }
+.nav-card { position: relative; padding-inline-end: 32px; }
+.nav-card::after { right: 12px; top: 18px; }
+
+/* ---------- divider motif (64x7 x2) between blocks, never inside the body ---------- */
+.essence::before,
+.sibling-pages::before,
+.site-footer::before,
+.text-column > section:has(> .entrances)::before {
+  content: ""; display: block; flex: 0 0 100%;
+  height: 14px; margin-block-end: var(--space-l);
+  background: url("pixel/motif-divider.png") no-repeat center top / 128px 14px;
+  image-rendering: pixelated;
+}
+.essence + .essence::before { content: none; }
+.site-footer::before { margin-block-end: var(--space-s); }

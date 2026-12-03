@@ -6,6 +6,15 @@
  */
 import { test, expect, KINDS, VIEWPORTS, SCROLL_FRAMES, pagesOfKind, open, openMobileMenu, manifest, settle } from './lib.ts';
 import { layoutProbe, effectiveProbe, colorProbe } from './probes.ts';
+import { readFileSync } from 'node:fs';
+
+// AMENDMENT 19 (Circuit White skin): the UI base tones are the skin palette (pale aqua to teal ink) instead of grays.
+// T12 keeps its intent — at most 6 meaningful colours per screen — by treating the palette colours as the base
+// (like the former achromatic tones), except the accent, which still counts as the one UI accent. The warning red is
+// not part of the base (it would count). Semantic colours (epistemic 4, polarity) count as before.
+const skinTokens = JSON.parse(readFileSync('site/src/design/tokens.json', 'utf8')) as { color: { accent: string }; skin?: { palette: string[]; warning: Record<string, string> } };
+const hexKey = (h: string) => `rgb(${[1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)).join(', ')})`;
+const SKIN_BASE = new Set((skinTokens.skin?.palette ?? []).filter((h) => h.toLowerCase() !== skinTokens.color.accent.toLowerCase() && !Object.values(skinTokens.skin!.warning).some((w) => w.toLowerCase() === h.toLowerCase())).map(hexKey));
 
 test('T00 page inventory: every page kind present, >=1 work with each of A, B, C', async ({ rec }) => {
   const m = manifest();
@@ -114,7 +123,7 @@ for (const kind of KINDS) {
       const n = await opts.count();
       for (let i = 0; i <= n; i++) {
         if (i > 0) { const o = opts.nth(i - 1); if (!(await o.isVisible())) continue; await o.click(); await settle(page); states.push('phase option ' + i + ': ' + (await o.innerText()).trim()); }
-        const colors = await page.evaluate(colorProbe);
+        const colors = (await page.evaluate(colorProbe)).filter((c) => !SKIN_BASE.has(c.color));
         rec.add({ kind, page: p.path, width: 1280, state: states[states.length - 1], chromaticCount: colors.length, colors });
         if (colors.length > 6) fails.push(`${p.path} [${states[states.length - 1]}]: ${colors.length} chromatic colours: ${JSON.stringify(colors)}`);
       }

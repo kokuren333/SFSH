@@ -52,6 +52,11 @@ export function tokensToCss(t: DesignTokens): string {
   p(V.text, t.color.text);
   p(V.sub, t.color.sub);
   p(V.accent, t.color.accent);
+  // AMENDMENT 19: Circuit White skin tokens (DESIGN_SPEC §2) — names and values verbatim; warning tokens are fixed.
+  if (t.skin) for (const [k, v] of [...Object.entries(t.skin.colors), ...Object.entries(t.skin.warning)]) {
+    if (!/^--[a-z0-9-]+$/.test(k) || !/^#[0-9a-fA-F]{6}$/.test(v)) throw new Error(`invalid skin token ${k}`);
+    p(k, v);
+  }
   for (const [k, e] of Object.entries(t.semantic.epistemic).sort()) p(V.ep(k), e.color);
   for (const [k, e] of Object.entries(t.semantic.valence).sort()) p(V.val(k), resolveColor(t, e.color));
   for (const [k, e] of Object.entries(t.semantic.know_state).sort()) p(V.ks(k), resolveColor(t, e.color));

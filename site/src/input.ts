@@ -20,6 +20,12 @@ export function readSource(rel: string, optional = false): string {
   if (!inside(sourceRoot, target)) throw new Error('Source path outside renderer');
   try { return readFileSync(target, 'utf8'); } catch (e) { if (optional && (e as NodeJS.ErrnoException).code === 'ENOENT') return ''; throw e; }
 }
+/** Binary read of a renderer-owned asset (AMENDMENT 19: the pixel-art PNG / ICO under design/pixel/). */
+export function readSourceBytes(rel: string): Buffer {
+  const target = resolve(sourceRoot, rel);
+  if (!inside(sourceRoot, target)) throw new Error('Source path outside renderer');
+  return readFileSync(target);
+}
 export function loadInput(): { index: SiteInputIndex; works: PublicWork[]; site: SiteSettings } {
   // Deliberately bypass L1 only for the L2 regression test; the OS must deny this read.
   if (process.env.SFSH_TEST_FORBIDDEN === '1') readFileSync(resolve(inputRoot, '../fixtures/forbidden.json'), 'utf8');

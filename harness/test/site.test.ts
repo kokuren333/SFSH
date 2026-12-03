@@ -87,6 +87,7 @@ test('determinism: two fresh permission-limited builds have identical files and 
 test('output has no external resources, images, iframe, CSS imports or CSS URLs; only bibliography links (and the configured contact window) are external', async () => {
   const contactUrl = (await loadSiteSettings()).contact.url;
   for (const path of renderedFiles) {
+    if (/^assets\/pixel\/[a-z0-9-]+\.png$|^favicon\.ico$/.test(path)) continue; // AMENDMENT 19: binary skin assets (A-2 allow-list)
     let text = await readFile(join(outA, path), 'utf8');
     assert.doesNotMatch(text, /<img\b|<iframe\b/i, path);
     if (path.endsWith('/sources/index.html')) {
@@ -97,6 +98,8 @@ test('output has no external resources, images, iframe, CSS imports or CSS URLs;
     // Inline figure namespace declarations are allowed, never a resource request.
     text = text.replace(/xmlns="http:\/\/www\.w3\.org\/2000\/svg"/g, '');
     assert.doesNotMatch(text, /https?:\/\/|(?:["'(=\s])\/\/[a-z0-9]/i, path);
+    // AMENDMENT 19: the only url() is the skin's own url("pixel/<name>.png") in assets/site.css (listed in the pixel manifest).
+    if (path === 'assets/site.css') text = text.replace(/url\("pixel\/[a-z0-9-]+\.png"\)/g, '');
     if (path.endsWith('.css')) assert.doesNotMatch(text, /@import|url\s*\(/i, path);
   }
 });

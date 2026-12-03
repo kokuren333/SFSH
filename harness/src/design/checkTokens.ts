@@ -17,6 +17,14 @@
  * @import / @font-face.
  * The per-screen "≤ 6 chromatic colors at once" rule is measured on rendered pages by the WP-2.9 Playwright
  * suite; here we report the palette's distinct chromatic colors.
+ *
+ * AMENDMENT 19 (2026-11-30, the owner-approved "Circuit White" pixel-art skin, harness_contracts/DESIGN_SPEC.md §2):
+ * when tokens.json has `skin`, the 5 UI tones + accent must come from the skin palette (white / off-white base,
+ * soft aqua to teal; replaces "achromatic"), and the polarity-neutral / knowledge-state colors may reuse the UI text
+ * tones. Added checks: skin token values from the palette, the fixed warning tokens, every skin contrast pair
+ * (text 4.5 / large-text 3 / ui 3), design/skin.css under the same static rules as styles/*.css, and design/pixel.css
+ * (no colors, url() only as pixel/<name>.png listed in design/pixel/manifest.json, pixelated rendering, no warning
+ * tokens). The other rules are unchanged.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -97,9 +105,12 @@ export function checkTokens(t: DesignTokens): CheckReport {
   const VAL = ["positive", "negative", "ambivalent", "neutral"] as const;
   add("schema.keys", EP.every((k) => ep[k]) && KS.every((k) => ks[k]) && VAL.every((k) => val[k]), "epistemic 4 / know_state 4 / valence 4 keys present");
 
-  // UI palette: 5 achromatic tones + 1 accent (AMENDMENT 09)
+  // UI palette: 5 achromatic tones + 1 accent (AMENDMENT 09); with the skin, the 5 tones + accent come from its palette (AMENDMENT 19)
   const neutrals = [t.color.bg, t.color.surface, t.color.border, t.color.text, t.color.sub];
-  add("color.ui_neutrals_achromatic", neutrals.every((c) => !isChromatic(c)), `chroma bg=${chroma(t.color.bg)} surface=${chroma(t.color.surface)} border=${chroma(t.color.border)} text=${chroma(t.color.text)} sub=${chroma(t.color.sub)} (≤${ACHROMATIC_MAX_CHROMA})`);
+  const skinPal = new Set((t.skin?.palette ?? []).map((c) => c.toLowerCase()));
+  const uiTones = new Set([t.color.text, t.color.sub].map((c) => c.toLowerCase()));
+  if (t.skin) add("color.ui_tones_skin_palette", [...neutrals, t.color.accent].every((c) => skinPal.has(c.toLowerCase())), `bg ${t.color.bg} / surface ${t.color.surface} / border ${t.color.border} / text ${t.color.text} / sub ${t.color.sub} / accent ${t.color.accent} from the ${t.skin.name} palette (${skinPal.size} colors)`);
+  else add("color.ui_neutrals_achromatic", neutrals.every((c) => !isChromatic(c)), `chroma bg=${chroma(t.color.bg)} surface=${chroma(t.color.surface)} border=${chroma(t.color.border)} text=${chroma(t.color.text)} sub=${chroma(t.color.sub)} (≤${ACHROMATIC_MAX_CHROMA})`);
   add("color.ui_tones_distinct", new Set(neutrals.map((c) => c.toLowerCase())).size === 5, neutrals.join(" / "));
   // surface / border are quiet: lighter than the secondary text; the border is visible on bg, the surface stays subtle
   add("color.surface_border_quiet", luminance(t.color.surface) > luminance(t.color.sub) && luminance(t.color.border) > luminance(t.color.sub) && contrast(t.color.border, t.color.bg) >= 1.2 && contrast(t.color.surface, t.color.bg) < 1.2, `surface/bg ${r2(contrast(t.color.surface, t.color.bg))}:1, border/bg ${r2(contrast(t.color.border, t.color.bg))}:1`);
@@ -110,9 +121,9 @@ export function checkTokens(t: DesignTokens): CheckReport {
   const pol = [resolve(t, val.positive.color).toLowerCase(), resolve(t, val.negative.color).toLowerCase()];
   add("color.polarity_2_chromatic_distinct", pol[0] !== pol[1] && pol.every(isChromatic), pol.join(" "));
   const neutralVal = [resolve(t, val.ambivalent.color), resolve(t, val.neutral.color)];
-  add("color.valence_neutral_achromatic", neutralVal.every((c) => !isChromatic(c)), `ambivalent ${neutralVal[0]} / neutral ${neutralVal[1]}`);
+  add("color.valence_neutral_achromatic", neutralVal.every((c) => !isChromatic(c) || (!!t.skin && uiTones.has(c.toLowerCase()))), `ambivalent ${neutralVal[0]} / neutral ${neutralVal[1]}${t.skin ? " (achromatic or the skin's text / sub tone)" : ""}`);
   const palette = new Set([t.color.accent.toLowerCase(), ...epColors, ...pol]);
-  const ksNew = KS.map((k) => resolve(t, ks[k].color).toLowerCase()).filter((c) => isChromatic(c) && !palette.has(c));
+  const ksNew = KS.map((k) => resolve(t, ks[k].color).toLowerCase()).filter((c) => isChromatic(c) && !palette.has(c) && !(t.skin && uiTones.has(c)));
   add("color.know_state_from_palette", ksNew.length === 0, ksNew.length ? `new hues: ${ksNew.join(" ")}` : "all knowledge-state colors reuse the palette or are achromatic");
   const chromaticAll = [...palette].filter(isChromatic);
   add("color.palette_chromatic_count", chromaticAll.length <= 7, `${chromaticAll.length} distinct chromatic colors in the palette (accent + epistemic 4 + polarity 2 ≤ 7; per-screen ≤ 6 measured by WP-2.9)`);
@@ -170,6 +181,33 @@ export function checkTokens(t: DesignTokens): CheckReport {
   add("line.widths_positive", lines.every((v) => v > 0 && v <= 4), lines.join(" "));
   add("breakpoint.600_1024", t.breakpoint.tablet === 600 && t.breakpoint.pc === 1024, `tablet ${t.breakpoint.tablet} / pc ${t.breakpoint.pc} (§6.4 width classes)`);
   add("motion.le_200ms", t.motion.durationMs >= 0 && t.motion.durationMs <= 200, `${t.motion.durationMs}ms`);
+
+  // AMENDMENT 19: the Circuit White skin tokens
+  if (t.skin) {
+    const sk = t.skin;
+    const skinVals = [...Object.entries(sk.colors), ...Object.entries(sk.warning)];
+    const badSkin = skinVals.filter(([k, v]) => !/^--[a-z0-9-]+$/.test(k) || typeof v !== "string" || !HEX.test(v) || !skinPal.has(v.toLowerCase()));
+    add("skin.tokens_from_palette", badSkin.length === 0 && skinPal.size > 0, badSkin.length ? `not from the palette: ${badSkin.map(([k]) => k).join(", ")}` : `${skinVals.length} skin tokens from the palette`);
+    const W = sk.warning;
+    add("skin.warning_fixed", W["--color-warning"]?.toUpperCase() === "#C62828" && W["--color-warning-surface"]?.toUpperCase() === "#FDECEC" && W["--color-warning-text"]?.toUpperCase() === "#C62828" && Object.keys(W).length === 3, "warning #C62828 / #FDECEC / #C62828 (fixed, red = harm / warning only)");
+    const named: Record<string, string> = { "--color-bg": t.color.bg, "--color-surface": t.color.surface, "--color-border": t.color.border, "--color-text": t.color.text, "--color-sub": t.color.sub, "--color-accent": t.color.accent, ...sk.colors, ...sk.warning };
+    for (const k of EP) named[`--ep-${k.replace(/_/g, "-")}`] = ep[k].color;
+    for (const k of VAL) named[`--val-${k}`] = resolve(t, val[k].color);
+    for (const k of KS) named[`--ks-${k}`] = resolve(t, ks[k].color);
+    const undef = sk.pairs.filter((p) => !named[p.fg] || !named[p.bg]).map((p) => `${p.fg}/${p.bg}`);
+    const fails: string[] = [];
+    let minText = Infinity, minUi = Infinity;
+    for (const p of sk.pairs) {
+      if (!named[p.fg] || !named[p.bg]) continue;
+      const ratio = contrast(named[p.fg]!, named[p.bg]!);
+      const need = sk.thresholds[p.kind];
+      if (typeof need === "number" && ratio < need) fails.push(`${p.fg}/${p.bg} ${r2(ratio)} < ${need}`);
+      if (p.kind === "text") minText = Math.min(minText, ratio);
+      if (p.kind === "ui") minUi = Math.min(minUi, ratio);
+    }
+    add("skin.pairs_defined", undef.length === 0, undef.length ? `undefined: ${undef.join(", ")}` : `${sk.pairs.length} pairs`);
+    add("skin.contrast_pairs", fails.length === 0, fails.length ? fails.join("; ") : `text min ${r2(minText)}:1 (≥ 4.5), ui min ${r2(minUi)}:1 (≥ 3) over ${sk.pairs.length} pairs`);
+  }
 
   return { ok: checks.every((c) => c.ok), checks };
 }
@@ -247,7 +285,42 @@ export interface DesignCheckResult {
   css: { files: string[]; issues: CssIssue[] };
 }
 
-/** Checks site/src/design/tokens.json and every static CSS file (styles/*.css, design/theme.css). */
+/**
+ * AMENDMENT 19: design/pixel.css — the pixel-art wiring. No color at all, no warning tokens, url() only as
+ * "pixel/<name>.png" for a file listed in design/pixel/manifest.json, every rule with an image also renders pixelated
+ * (or the image is a var(--asset-*) whose own rule does), no gradients / shadows / @import / @font-face.
+ * Pixel sizes are integer multiples of the native size, so px lengths are allowed here (and only here).
+ */
+export function checkPixelCss(css: string, file: string, listed: Set<string>): CssIssue[] {
+  const issues: CssIssue[] = [];
+  const src = css.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, " "));
+  const push = (idx: number, rule: string, text: string) => issues.push({ file, line: lineOf(src, idx), rule, text: text.trim().slice(0, 120) });
+  for (const m of src.matchAll(/@(import|font-face)\b/g)) push(m.index!, `forbidden_at_${m[1]}`, m[0]);
+  for (const m of src.matchAll(/([^{}]*)\{([^{}]*)\}/g)) {
+    const body = m[2]!;
+    const v = body.replace(/var\([^)]*\)/g, "VAR");
+    if (/#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(|\bhwb\(|\blab\(|\blch\(|\boklch\(|\bcolor\(/.test(v) || /(^|;)\s*(color|border(-[a-z-]+)?-color|outline-color|fill|stroke)\s*:/.test(body) || (NAMED_COLORS.test(v.replace(/url\([^)]*\)/g, ""))))
+      push(m.index!, "pixel_css_color", body);
+    if (/--(?:color-)?warning\b/.test(body)) push(m.index!, "pixel_css_warning_token", body);
+    if (/gradient\(|box-shadow|text-shadow|drop-shadow/.test(body)) push(m.index!, "decoration", body);
+    const urls = [...body.matchAll(/url\(([^)]*)\)/g)];
+    for (const u of urls) {
+      const target = /^\s*"(pixel\/([a-z0-9-]+)\.png)"\s*$/.exec(u[1]!);
+      if (!target || !listed.has(`assets/pixel/${target[2]}.png`)) push(m.index!, "pixel_css_url", u[0]);
+    }
+    const hasImage = urls.length > 0 && !/^\s*:root\s*$/.test(m[1]!);
+    if (hasImage && !/image-rendering\s*:\s*pixelated/.test(body)) {
+      // the image may be set per item while the shared rule (same pseudo-element, earlier) sets pixelated
+      const sel = m[1]!.trim();
+      const pseudo = /::(before|after)\s*$/.exec(sel)?.[0] ?? "";
+      const shared = [...src.matchAll(/([^{}]*)\{([^{}]*)\}/g)].some((r) => /image-rendering\s*:\s*pixelated/.test(r[2]!) && r[1]!.split(",").some((s) => s.trim().endsWith(pseudo) && sel.split(",").every((x) => r[1]!.includes(x.trim()))));
+      if (!shared) push(m.index!, "pixel_css_not_pixelated", sel);
+    }
+  }
+  return issues;
+}
+
+/** Checks site/src/design/tokens.json and every static CSS file (styles/*.css, design/theme.css, design/skin.css, design/pixel.css). */
 export function runDesignChecks(repoRoot: string): DesignCheckResult {
   const siteSrc = path.join(repoRoot, "site", "src");
   const tokens = JSON.parse(fs.readFileSync(path.join(siteSrc, "design", "tokens.json"), "utf8")) as DesignTokens;
@@ -257,8 +330,22 @@ export function runDesignChecks(repoRoot: string): DesignCheckResult {
   if (fs.existsSync(stylesDir)) for (const f of fs.readdirSync(stylesDir).sort()) if (f.endsWith(".css")) files.push(path.join(stylesDir, f));
   const theme = path.join(siteSrc, "design", "theme.css");
   if (fs.existsSync(theme)) files.push(theme);
+  const skinCss = path.join(siteSrc, "design", "skin.css");
+  if (fs.existsSync(skinCss)) files.push(skinCss);
   const issues: CssIssue[] = [];
   for (const f of files) issues.push(...checkCss(fs.readFileSync(f, "utf8"), path.relative(repoRoot, f).replace(/\\/g, "/"), tokens));
+  // AMENDMENT 19: no static CSS may use the warning tokens (SFSH has no harm / warning component; red is reserved)
+  for (const f of files) for (const m of fs.readFileSync(f, "utf8").matchAll(/var\(\s*--(?:color-)?warning\b[^)]*\)/g)) issues.push({ file: path.relative(repoRoot, f).replace(/\\/g, "/"), line: 0, rule: "warning_token_outside_warning_component", text: m[0] });
+  const pixelCss = path.join(siteSrc, "design", "pixel.css");
+  if (fs.existsSync(pixelCss)) {
+    let listed = new Set<string>();
+    try {
+      const m = JSON.parse(fs.readFileSync(path.join(siteSrc, "design", "pixel", "manifest.json"), "utf8")) as { files: { out: string }[] };
+      listed = new Set(m.files.map((f) => f.out));
+    } catch { /* no manifest: every url() is reported */ }
+    files.push(pixelCss);
+    issues.push(...checkPixelCss(fs.readFileSync(pixelCss, "utf8"), path.relative(repoRoot, pixelCss).replace(/\\/g, "/"), listed));
+  }
   return { ok: tokRep.ok && issues.length === 0, tokens: tokRep, css: { files: files.map((f) => path.relative(repoRoot, f).replace(/\\/g, "/")), issues } };
 }
 

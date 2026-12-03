@@ -4,7 +4,7 @@ import { resolve, extname, join } from 'node:path';
 import { isWithin } from './stage.ts';
 export async function startPreviewServer({ dir, port }: { dir: string; port: number }): Promise<{ url: string; close(): Promise<void> }> {
   const root = await realpath(resolve(dir));
-  const mime: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml; charset=utf-8', '.ico': 'image/x-icon' };
+  const mime: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml; charset=utf-8', '.ico': 'image/x-icon', '.png': 'image/png' };
   const server = createServer(async (req, res) => {
     try {
       const path = decodeURIComponent((req.url || '/').split('?')[0]!);

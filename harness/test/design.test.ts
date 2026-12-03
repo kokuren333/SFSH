@@ -25,7 +25,11 @@ test("token violations are detected", () => {
   t.color.text = "#777777";
   assert.ok(failed(t).includes("contrast.body_7"));
   t = base();
-  t.color.sub = "#336699"; // chromatic UI tone
+  t.color.sub = "#336699"; // UI tone outside the skin palette (AMENDMENT 19)
+  assert.ok(failed(t).includes("color.ui_tones_skin_palette"));
+  t = base();
+  delete t.skin; // unskinned tokens keep the AMENDMENT 09 rule
+  t.color.sub = "#336699";
   assert.ok(failed(t).includes("color.ui_neutrals_achromatic"));
   t = base();
   t.font.size.small = 12;

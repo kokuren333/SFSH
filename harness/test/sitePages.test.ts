@@ -166,3 +166,58 @@ test('invalid settings are rejected by validation and by the build (http URL, em
   await writeFile(file, JSON.stringify({ site_name: null, contact: { kind: 'issues', url: 'http://example.invalid/issues' } }));
   await assert.rejects(loadSiteSettings(file), /must use https/);
 });
+
+test('read-aloud (TTS): only work top pages carry the empty host and the module; detail and other pages do not; assets emitted', async () => {
+  const { TTS_ROOT } = await import('../../site/src/tts-host.ts');
+  const htmlFiles = defFiles.filter(p => p.endsWith('.html'));
+  const top = htmlFiles.filter(p => /^works\/[^/]+\/index\.html$/.test(p));
+  assert.ok(top.length >= 2, 'fixture work top pages');
+  for (const path of htmlFiles) {
+    const page = await read(defOut, path);
+    const isTop = top.includes(path);
+    const host = /<div class="tts-host" data-tts-root="([^"]*)" data-tts-blocks="[^"]*" data-tts-exclude="[^"]*"><\/div>/.exec(page);
+    assert.equal(!!host, isTop, `${path}: host only on work top pages`);
+    assert.equal(page.includes('assets/client/tts.js'), isTop, `${path}: module only on work top pages`);
+    if (!isTop) continue;
+    assert.equal(host![1], TTS_ROOT.replace(/&/g, '&amp;'));
+    assert.match(page, /<script type="module" src="\.\.\/\.\.\/assets\/client\/tts\.js"><\/script>/);
+    // Progressive enhancement: the controls are created by JS; the static page has no TTS button or text.
+    assert.doesNotMatch(page, /tts-bar|tts-btn|読み上げ/);
+    assert.ok(page.indexOf('class="tts-host"') > page.indexOf('class="work-head"'), 'host follows the work head');
+  }
+  for (const f of ['assets/client/tts.js', 'assets/client/tts.css']) assert.ok(defFiles.includes(f), f);
+  const js = await read(defOut, 'assets/client/tts.js');
+  assert.doesNotMatch(js, /^import |\bimport\(/m, 'portable: the module has no imports');
+  assert.match(js, /export function splitSentences/);
+  const css = await read(defOut, 'assets/site.css');
+  assert.ok(css.includes(await read(defOut, 'assets/client/tts.css')), 'site.css carries the same TTS styles (one stylesheet per page)');
+});
+
+test('read-aloud (TTS): nonfiction and mixed top pages get the host before the reading; book detail pages do not', async () => {
+  const { fixtures } = await import('../../site/fixtures/data.ts');
+  const { bookWorkBody, bookPageBody } = await import('../../site/src/book.ts');
+  const { workBody } = await import('../../site/src/templates.ts');
+  const tokens = JSON.parse(await readFile(resolve(repoRoot, 'site/src/design/tokens.json'), 'utf8'));
+  const w = structuredClone(fixtures[0]!);
+  w.work.kind = 'nonfiction';
+  w.book = { nodes: [], edges: [], pages: [
+    { slug: 'summary', label: '要旨（全編）', module: 'B00', blocks: [{ id: 'i1', heading: '問い', paragraphs: ['要旨です。'], based_on: [], stance: 'author_claim', epistemic: 'canon', spoiler: 'none' }] },
+    { slug: 'thesis', label: '中心命題', module: 'B01', blocks: [{ id: 't1', heading: '命題', paragraphs: ['命題です。'], based_on: [], stance: 'author_claim', epistemic: 'canon', spoiler: 'none' }] },
+  ] };
+  const nonfiction = bookWorkBody(w).__raw;
+  // Read-aloud category hook: a non-visual attribute with the category name only (no grade); the visible line is unchanged.
+  assert.ok(nonfiction.includes('<p class="element-meta" data-tts-say="著者の主張">著者の主張 · 根拠の信頼度 '), 'nonfiction label hook');
+  assert.doesNotMatch(nonfiction, /data-tts-say="[^"]*信頼度/);
+  assert.ok(nonfiction.indexOf('class="tts-host"') >= 0 && nonfiction.indexOf('class="tts-host"') < nonfiction.indexOf('class="book-reading"'));
+  assert.doesNotMatch(bookPageBody(w, 'thesis').__raw, /tts-host/);
+  w.work.kind = 'mixed';
+  const index = { works: [], vocab: { media: [], genres: [], tags: [] } } as never;
+  const mixed = workBody(w, index, tokens).__raw;
+  assert.equal((mixed.match(/class="tts-host"/g) ?? []).length, 1);
+  assert.ok(mixed.indexOf('class="tts-host"') < mixed.indexOf('class="book-reading"'));
+  for (const m of mixed.matchAll(/<div class="evidence-grade" data-tts-say="([^"]*)">(.*?)<\/div>/g)) {
+    const shown = [...m[2]!.matchAll(/<span class="epistemic ep-[a-z_]+">\S+ ([^<]+)<\/span>/g)].map(x => x[1]).join('、');
+    assert.equal(m[1], shown, 'evidence-grade hook = the shown category names, nothing else');
+  }
+  assert.match(mixed, /<div class="evidence-grade" data-tts-say="[^"]+">/, 'fiction label hook');
+});

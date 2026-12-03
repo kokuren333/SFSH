@@ -1,0 +1,74 @@
+/*
+ * Skin "Circuit White" — color layer (AMENDMENT 19, 2026-11-30; harness_contracts/DESIGN_SPEC.md §6・§7).
+ * Adapted from sfmh/design/tokens/skin.css to this renderer's classes. Concatenated into assets/site.css after
+ * design/theme.css (site/src/build.ts); the tokens come from tokens.json (color + skin) via tokensToCss.
+ *
+ * Rules (checked by `sfsh design check` — the same static CSS rules as styles/*.css):
+ *   - colors only, every value through var(); no layout, spacing or type change.
+ *   - --color-surface is #FFFFFF (the "face" of cards). The places where styles/base.css used --color-surface as a
+ *     quiet fill (chips, entrances, table of contents, notes, hovers) are moved to --color-soft-surface /
+ *     --color-accent-soft here, so the fills stay visible on white cards.
+ *   - red is for harm / warning only: this site has no warning component, so no rule here uses --color-warning*.
+ *     The spoiler notes (.synopsis-warning, .spoiler-label) are not warnings and stay neutral.
+ *   - --color-accent-bright / --color-header-line are decoration only (never `color:`).
+ */
+
+/* ---------- base ---------- */
+::selection { background: var(--color-selection-bg); color: var(--color-selection-text); }
+a:hover { color: var(--color-accent-hover); }
+:focus-visible { outline-color: var(--color-focus); }
+.text-block a:visited, .ref-list a:visited, .sources a:visited, .fc-card a:visited { color: var(--color-link-visited); }
+
+/* ---------- form parts (UI 3:1 boundaries) ---------- */
+button, input, select { border-color: var(--color-border-strong); background: var(--color-surface); color: var(--color-text); }
+input[type="search"] { background: var(--color-surface); border-color: var(--color-border-strong); }
+button[type="submit"] { background: var(--color-button-bg); color: var(--color-button-text); border-color: var(--color-button-bg); }
+button[type="submit"]:hover { background: var(--color-button-hover-bg); border-color: var(--color-button-hover-bg); }
+input[type="checkbox"], input[type="radio"] { accent-color: var(--color-accent); }
+
+/* ---------- header strip ---------- */
+.site-header {
+  background-color: var(--color-header-bg);
+  background-image: var(--asset-header-motif);
+  background-repeat: repeat-x;
+  background-position: left bottom;
+  border-block-end: var(--line-strong) solid var(--color-header-line);
+}
+.site-name { color: var(--color-header-text); }
+.site-header nav a { color: var(--color-header-text); border-radius: var(--radius); }
+.site-header nav a:hover { background: var(--color-accent-soft); color: var(--color-header-text); text-decoration: none; }
+.mobile-menu summary { border-color: var(--color-border-strong); background: var(--color-surface); color: var(--color-header-text); }
+
+/* ---------- footer strip ---------- */
+.site-footer { background: var(--color-footer-bg); color: var(--color-footer-text); border-block-start-color: var(--color-border); }
+.site-footer a { color: var(--color-footer-text); }
+.site-footer a:hover { color: var(--color-accent-hover); }
+
+/* ---------- cards / panels: white faces on the off-white page ---------- */
+.card, .text-block, .work-row, .element, .person, .sources > li, .quiz-card, .fc-card { background: var(--color-surface); border-color: var(--color-border); }
+.text-block.prose { background: transparent; }
+.work-row:hover { background: var(--color-soft-surface); }
+.nav-card { background: var(--color-surface); border-color: var(--color-border); color: var(--color-text); }
+.nav-card:hover { background: var(--color-soft-surface); border-color: var(--color-accent); }
+.nav-card__title { color: var(--color-accent); }
+.nav-row:hover { background: var(--color-soft-surface); }
+.synopsis-chapter__no { color: var(--color-accent); }
+.sibling-pages { border-block-start-color: var(--color-border); }
+
+/* ---------- quiet fills (were --color-surface in styles/base.css and cards.css) ---------- */
+.analysis, .fc-analysis, .coverage, .synopsis-toc, .help, .spoiler-label { background: var(--color-soft-surface); }
+.synopsis-warning { background: var(--color-soft-surface); border-color: var(--color-border-strong); }
+
+/* ---------- chips, entrances, index jumps ---------- */
+.chip { background: var(--color-soft-surface); color: var(--color-text); }
+a.chip { border: var(--line-hair) solid var(--color-border-strong); }
+a.chip:hover { background: var(--color-accent-soft); }
+.chip--plain { color: var(--color-sub); }
+.entrances a, .index-jumps a, .fc-more > summary, .fc-deeper > summary { background: var(--color-soft-surface); color: var(--color-text); }
+.entrances a:hover, .index-jumps a:hover { background: var(--color-accent-soft); color: var(--color-text); text-decoration: none; }
+.ref-list > li { background: var(--color-soft-surface); }
+
+/* ---------- tables ---------- */
+th, td { border-color: var(--color-border); }
+th { background: var(--color-table-head-bg); color: var(--color-text); }
+td { background: var(--color-surface); }
