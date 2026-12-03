@@ -8,6 +8,7 @@ import type { WorkBrief } from "./prompts/common.ts";
 import { buildPlotSearchPrompt, PLOT_MAX_SELECTIONS, TARGET_MAX_SELECTIONS } from "./prompts/search.ts";
 import { appendGaps, readFetchLog, readSources, RESEARCH_FILES } from "./researchIo.ts";
 import { lunaSearch, processSearch, type CallOutcome } from "./search.ts";
+import { isPublicDomainWork } from "./rights.ts";
 
 /**
  * AMENDMENT 12 plot frame (stage `search_plot`, first research stage): sources that let the story be followed as a
@@ -45,7 +46,7 @@ export async function runPlotSearch(ctx: StageContext, opts: { work: WorkBrief }
   const task = "s1.search.plot";
   const called = await pool(calls, stageWidth("search"), async (c) => { // A14: parallel.json stages.search
     try {
-      return await lunaSearch(ctx, task, buildPlotSearchPrompt({ work: opts.work, maxSearches: c.cap, segment: c.segment, avoidUrls: avoid, maxSelections: c.maxSel }));
+      return await lunaSearch(ctx, task, buildPlotSearchPrompt({ work: opts.work, publicDomain: isPublicDomainWork(ctx.workDir), maxSearches: c.cap, segment: c.segment, avoidUrls: avoid, maxSelections: c.maxSel }));
     } catch (e) {
       return e as Error;
     }

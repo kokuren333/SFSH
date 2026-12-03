@@ -38,7 +38,7 @@ export const EXTRACT_SCHEMA = {
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["title", "title_original", "title_reading", "medium", "kind", "kind_reason", "kind_evidence", "creators", "first_release_year", "evidence", "aliases_seen"],
+        required: ["title", "title_original", "title_reading", "medium", "kind", "kind_reason", "kind_evidence", "creators", "creator_death_years", "first_release_year", "evidence", "aliases_seen"],
         properties: {
           title: { type: "string" },
           title_original: { type: ["string", "null"] },
@@ -48,6 +48,20 @@ export const EXTRACT_SCHEMA = {
           kind_reason: { type: "string" },
           kind_evidence: { type: "array", items: { type: "object", additionalProperties: false, required: ["source_id", "quote"], properties: { source_id: { type: "string" }, quote: { type: "string" } } } },
           creators: { type: "array", items: { type: "string" } },
+          creator_death_years: {
+            type: "array",
+            items: {
+              type: "object",
+              additionalProperties: false,
+              required: ["name", "death_year", "source_id", "quote"],
+              properties: {
+                name: { type: "string" },
+                death_year: { type: ["integer", "null"] },
+                source_id: { type: "string" },
+                quote: { type: "string" },
+              },
+            },
+          },
           first_release_year: { type: ["integer", "null"] },
           evidence: {
             type: "array",
@@ -87,6 +101,8 @@ export interface ExtractedCandidate {
   title_reading: string | null;
   medium: IdentifyMedium;
   creators: string[];
+  /** Rights holders' death years as stated in the fetched pages (verified verbatim by code; PD judgment). */
+  creator_death_years?: { name: string; death_year: number | null; source_id: string; quote: string }[];
   first_release_year: number | null;
   evidence: { source_id: string; quote: string }[];
   aliases_seen: { text: string; kind: "official_alt" | "common"; source_id: string; quote: string }[];
@@ -107,6 +123,7 @@ export function buildSearchPrompt(workQuery: string, mediumHint: string | null, 
     "やること:",
     `1. web_search を最大 ${maxSearches} 回まで使い、この作品の正式な題名・媒体・種別（創作/非創作/混合）・作者（制作者）・初出年・題名の読みを記載しているページを探す。`,
     "   優先順: 公式サイト・出版社/製作会社のページ（T1）、国会図書館などの書誌データベース（T1）、新聞・専門誌（T2）、百科事典型サイト（T3）。",
+    "   作者・翻訳者など権利者の没年（亡くなった年）が分かるページ（百科事典型・書誌DB）があれば、そのページも selections に含める（権利状態＝パブリックドメインかの判定に使う）。",
     "   同名の別作品や媒体違い（原作小説とアニメ化など）があれば、それぞれの根拠ページも含める。",
     `2. 本文を取得すべきページを最大 ${maxSelections} 件選び、selections に入れる。url は検索結果に表示された URL をそのまま書く。検索結果に無い URL（記憶から書いた URL）は書かない。`,
     "3. why には選んだ理由を短く自分の言葉で書く。tier_suggested には T1〜T5 の見立て（不明なら null）。",
@@ -147,6 +164,7 @@ export function buildExtractPrompt(workQuery: string, mediumHint: string | null,
     "- medium: book / novel / manga / anime / film / drama / game / other。書籍一般はbook。小説と確認できた場合だけnovel。書籍というだけでnovelにしない。",
     "- kind: 媒体と別にfiction（創作物語）/nonfiction（論説・教養・歴史・科学等）/mixed（物語的ノンフィクション、両方必要）。kind_reasonは根拠を自分の言葉で。kind_evidenceはその種別が確認できる出典の短い照合用抜粋。判定不能ならkind=null、推測でfictionへ倒さない。",
     "- creators: 本文に書かれた作者・原作者・監督・制作会社など。",
+    "- creator_death_years: creators の各権利者（著者・翻訳者・編者など）について、本文に没年（亡くなった年）が書かれていれば、name（creators と同じ表記）・death_year（西暦の整数）・source_id・没年の数字を含む短い quote（80字以内、本文からそのまま抜き出し）を入れる。本文に没年が無い人物は入れない。推測や記憶で書かない（権利状態の判定に使うため、根拠は本文のみ）。",
     "- first_release_year: 本文に書かれたその媒体での初出年（西暦の整数）。無ければ null。",
     "- evidence: その候補の題名を含む本文の短い抜き出し（quote は title の文字列をそのまま含むこと）と source_id。できるだけ多くの出典から。",
     "- aliases_seen: 本文に書かれた別題・旧題・公式略称（official_alt）や通称（common）。quote はその別名の文字列をそのまま含む短い抜き出し。",

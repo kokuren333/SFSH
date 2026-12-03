@@ -35,7 +35,7 @@
     { "domain": "12ft.io", "reason": "paywall bypass service" }
   ],
   "patterns": [
-    { "pattern": "^https?://(?:[^/]+\\.)?aozora\\.gr\\.jp(?::\\d+)?/cards/[^/]+/files/", "reason": "original-work full-text body (bibliographic card pages remain allowed)" },
+    { "pattern": "^https?://(?:[^/]+\\.)?aozora\\.gr\\.jp(?::\\d+)?/cards/[^/]+/files/", "reason": "original-work full-text body (bibliographic card pages remain allowed)", "original_text": true },
     { "pattern": "^https?://(?:[^/]+\\.)?(?:manga[-_]?zip|rawkuma|rawraw|mangamura|13dl|dlraw|mangakakalot|manganato|9anime|aniwave|hianime)\\.[^/]+/", "reason": "manga/anime piracy or raw-upload site family" },
     { "pattern": "^https?://(?:[^/]+\\.)?(?:opensubtitles|subscene|kitsunekko)\\.[^/]+/", "reason": "original-work subtitle/script repository family" },
     { "pattern": "\\.torrent(?:[?#]|$)", "reason": "torrent download" }

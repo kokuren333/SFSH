@@ -27,11 +27,28 @@ export const SEARCH_SCHEMA = {
   },
 } as const;
 
+/**
+ * The original-full-text selection rule. Default: an original work's full text / reprints are never
+ * selected. PD rule (Ren 2026-12-03): for a work judged public domain at identification, the original
+ * text served by a public-domain archive is a primary source and MAY be selected — the original-language
+ * text or a translation whose own term has expired; modern translations / annotations / edited editions
+ * may still be under copyright and stay excluded, as do piracy and other prohibited pages.
+ */
+export function originalTextRuleLines(publicDomain: boolean): string[] {
+  if (!publicDomain) return ["- 次のページは選ばない: 海賊版・違法アップロード・リーク、歌詞サイト、原作の全文や本文の転載、脚本・台本・字幕の書き起こし、ファンによる台詞の書き起こし、ペイウォール回避。"];
+  return [
+    "- 次のページは選ばない: 海賊版・違法アップロード・リーク、歌詞サイト、脚本・台本・字幕の書き起こし、ファンによる台詞の書き起こし、ペイウォール回避。",
+    "- 例外（この作品は著作権保護期間が満了したパブリックドメイン作品と判定済み）: 青空文庫・Project Gutenberg・Wikisource・Internet Archive が公開する原典の全文は一次ソースとして選んでよい（aspects に bibliographic を含める）。原語の原典か、保護期間の切れた翻訳に限る。現代の翻訳・校注・編集が加わった版は権利が残る場合があるので選ばない。",
+  ];
+}
+
 export interface SearchPromptInput {
   work: WorkBrief;
   aspects: string[];
   maxSearches: number;
   round: number;
+  /** PD rule: the work was judged public domain at identification (original text may be selected). */
+  publicDomain?: boolean;
   /** Extra query ideas (e.g. Haiku's suggested_query for missing aspects). */
   hints?: string[];
   instructionUrls?: { url: string; note: string }[];
@@ -76,7 +93,7 @@ export function buildSearchPrompt(i: SearchPromptInput): string {
   lines.push("- PDF・画像・動画・音声など HTML 以外のファイルへの URL は選ばない（取得できない）。上の「取得済み・取得不可の URL」も選ばない。");
   lines.push("- 百科事典型の記事（日本語版 Wikipedia 等）が検索結果にあれば1件は含める。");
   lines.push("- 出典の優先順: T1 公式（出版社・製作委員会・公式サイト・作者の発信・国会図書館などの書誌DB）> T2 専門（新聞・専門誌・学術・受賞機関・署名入り批評）> T3 百科事典型（Wikipedia 等）。T4 ファンwiki・個人ブログ、T5 掲示板・SNS は受容や考察の観点に限って少数だけ選ぶ。");
-  lines.push("- 次のページは選ばない: 海賊版・違法アップロード・リーク、歌詞サイト、原作の全文や本文の転載、脚本・台本・字幕の書き起こし、ファンによる台詞の書き起こし、ペイウォール回避。");
+  lines.push(...originalTextRuleLines(i.publicDomain === true));
   lines.push("- selections の url は、この呼び出しの検索結果に実際に表示された URL をそのまま書く。記憶や推測で URL を作らない（検索結果に無い URL は破棄される）。");
   lines.push("- open_page でページを開いて読む必要はない。");
   lines.push(`- selections は最大 ${MAX_SELECTIONS} 件。各件に why（選んだ理由・短く）、aspects（上の観点 ID）、tier_suggested（T1〜T5 の見立て。分からなければ null）を付ける。`);
@@ -89,6 +106,8 @@ export const SUPPLEMENT_MAX_SELECTIONS = 8;
 
 export interface SupplementPromptInput {
   work: WorkBrief;
+  /** PD rule: the work was judged public domain at identification (original text may be selected). */
+  publicDomain?: boolean;
   /** The single aspect this call covers (e.g. "M10"). */
   aspect: string;
   /** Its line from ASPECT_GUIDE (or the aspect itself). */
@@ -123,7 +142,7 @@ export function buildSupplementPrompt(i: SupplementPromptInput): string {
   lines.push(`- 検索は最大 ${i.maxSearches} 回。この観点に効く検索語（日本語と原語）を考えてから実行する。他の観点は調べない。`);
   lines.push("- PDF・画像・動画・音声など HTML 以外のファイルへの URL は選ばない（取得できない）。上の「取得済み・取得不可の URL」も選ばない。");
   lines.push("- 出典の優先順: T1 公式（出版社・製作委員会・公式サイト・作者の発信・国会図書館などの書誌DB）> T2 専門（新聞・専門誌・学術・受賞機関・署名入り批評）> T3 百科事典型（Wikipedia 等）。T4 ファンwiki・個人ブログ、T5 掲示板・SNS は受容や考察の観点に限って少数だけ選ぶ。");
-  lines.push("- 次のページは選ばない: 海賊版・違法アップロード・リーク、歌詞サイト、原作の全文や本文の転載、脚本・台本・字幕の書き起こし、ファンによる台詞の書き起こし、ペイウォール回避。");
+  lines.push(...originalTextRuleLines(i.publicDomain === true));
   lines.push("- selections の url は、この呼び出しの検索結果に実際に表示された URL をそのまま書く。記憶や推測で URL を作らない（検索結果に無い URL は破棄される）。");
   lines.push("- open_page でページを開いて読む必要はない。");
   lines.push(`- selections は最大 ${SUPPLEMENT_MAX_SELECTIONS} 件。各件に why（選んだ理由・短く）、aspects（この観点 ID を必ず含める）、tier_suggested（T1〜T5 の見立て。分からなければ null）を付ける。`);
@@ -137,15 +156,22 @@ export function buildSupplementPrompt(i: SupplementPromptInput): string {
 export const PLOT_MAX_SELECTIONS = 20;
 export const TARGET_MAX_SELECTIONS = 6;
 
-const PLOT_SOURCE_GUIDE = [
-  "- 狙う出典（粗筋枠）: 公式サイトの STORY・各話あらすじ／出版社・配給の作品紹介／百科事典型の記事のあらすじ節・各話リスト（日本語版 Wikipedia 等）／作品データベース（映画・アニメ・書籍のデータベースのあらすじ・各話情報）／新聞・専門誌の作品解説で筋を追っているもの。",
-  "- 各話・各章の出来事、物語の転換、結末（最終回・最終章で何が起きたか）が具体的に書かれているページを優先する。紹介文だけで筋が無いページは後回し。",
-  "- 出典の優先順は T1 公式 > T2 専門 > T3 百科事典型。T4 ファンwiki・個人ブログは公式・百科事典型で足りない区間に限って少数。",
-  "- 次のページは選ばない: 海賊版・違法アップロード・リーク、原作の全文や本文の転載、脚本・台本・字幕の書き起こし、ファンによる台詞の書き起こし、歌詞サイト、ペイウォール回避。PDF・画像・動画・音声など HTML 以外のファイル。",
-].join("\n");
+function plotSourceGuide(publicDomain: boolean): string {
+  return [
+    "- 狙う出典（粗筋枠）: 公式サイトの STORY・各話あらすじ／出版社・配給の作品紹介／百科事典型の記事のあらすじ節・各話リスト（日本語版 Wikipedia 等）／作品データベース（映画・アニメ・書籍のデータベースのあらすじ・各話情報）／新聞・専門誌の作品解説で筋を追っているもの。",
+    "- 各話・各章の出来事、物語の転換、結末（最終回・最終章で何が起きたか）が具体的に書かれているページを優先する。紹介文だけで筋が無いページは後回し。",
+    "- 出典の優先順は T1 公式 > T2 専門 > T3 百科事典型。T4 ファンwiki・個人ブログは公式・百科事典型で足りない区間に限って少数。",
+    publicDomain
+      ? "- 次のページは選ばない: 海賊版・違法アップロード・リーク、脚本・台本・字幕の書き起こし、ファンによる台詞の書き起こし、歌詞サイト、ペイウォール回避。PDF・画像・動画・音声など HTML 以外のファイル。"
+      : "- 次のページは選ばない: 海賊版・違法アップロード・リーク、原作の全文や本文の転載、脚本・台本・字幕の書き起こし、ファンによる台詞の書き起こし、歌詞サイト、ペイウォール回避。PDF・画像・動画・音声など HTML 以外のファイル。",
+    ...(publicDomain ? ["- 例外（この作品はパブリックドメインと判定済み）: 青空文庫・Project Gutenberg・Wikisource・Internet Archive が公開する原典の全文は一次ソースとして選んでよい（原語の原典か保護期間の切れた翻訳に限る。現代の翻訳・校注版は除く）。"] : []),
+  ].join("\n");
+}
 
 export interface PlotSearchPromptInput {
   work: WorkBrief;
+  /** PD rule: the work was judged public domain at identification (original text may be selected). */
+  publicDomain?: boolean;
   maxSearches: number;
   /** Which part of the story this call should cover (null = the whole story; main call). */
   segment: string | null;
@@ -172,7 +198,7 @@ export function buildPlotSearchPrompt(i: PlotSearchPromptInput): string {
   const minSearches = Math.min(i.maxSearches, i.segment ? 1 : 5);
   lines.push("## 規則");
   lines.push(`- 検索は最大 ${i.maxSearches} 回、少なくとも ${minSearches} 回。検索語を変えて（「あらすじ」「ストーリー」「各話」「第N話」「最終回」「結末」「ネタバレ」、原語の synopsis / plot / episode list など）、区間ごとに探す。1回の検索で済ませない。`);
-  lines.push(PLOT_SOURCE_GUIDE);
+  lines.push(plotSourceGuide(i.publicDomain === true));
   lines.push("- selections の url は、この呼び出しの検索結果に実際に表示された URL をそのまま書く。記憶や推測で URL を作らない（検索結果に無い URL は破棄される）。");
   lines.push("- open_page でページを開いて読む必要はない。");
   lines.push(`- selections は最大 ${maxSel} 件。各件に why（どの区間の筋が分かるか・短く）、aspects（必ず plot を含める。結末が分かるなら M02、因果が分かるなら M03 も）、tier_suggested（T1〜T5 の見立て。分からなければ null）を付ける。`);
@@ -182,6 +208,8 @@ export function buildPlotSearchPrompt(i: PlotSearchPromptInput): string {
 
 export interface TargetSearchPromptInput {
   work: WorkBrief;
+  /** PD rule: the work was judged public domain at identification (original text may be selected). */
+  publicDomain?: boolean;
   /** What is missing, in words (e.g. "第10話の出来事", "結末（最終回）で何が起きたか", "人物「杏子」の物語上の動き"). */
   target: string;
   /** Aspect ids the selections must carry (e.g. ["plot"] or ["M09"]). */
@@ -214,10 +242,11 @@ export function buildTargetSearchPrompt(i: TargetSearchPromptInput): string {
   }
   lines.push("## 規則");
   lines.push(`- 検索は最大 ${i.maxSearches} 回。この点に効く検索語（日本語と原語）を考えてから実行する。他の点は調べない。取得済みの URL とは別のページを探す。`);
-  if (plot) lines.push(PLOT_SOURCE_GUIDE);
+  if (plot) lines.push(plotSourceGuide(i.publicDomain === true));
   else {
     lines.push("- 出典の優先順: T1 公式 > T2 専門（新聞・専門誌・学術・受賞機関・署名入り批評）> T3 百科事典型。T4 ファンwiki・個人ブログ、T5 掲示板・SNS は受容や考察の観点に限って少数だけ選ぶ。");
-    lines.push("- 次のページは選ばない: 海賊版・違法アップロード・リーク、歌詞サイト、原作の全文や本文の転載、脚本・台本・字幕の書き起こし、ファンによる台詞の書き起こし、ペイウォール回避。PDF・画像・動画・音声など HTML 以外のファイル。");
+    if (i.publicDomain) lines.push(...originalTextRuleLines(true), "- PDF・画像・動画・音声など HTML 以外のファイルへの URL は選ばない。");
+    else lines.push("- 次のページは選ばない: 海賊版・違法アップロード・リーク、歌詞サイト、原作の全文や本文の転載、脚本・台本・字幕の書き起こし、ファンによる台詞の書き起こし、ペイウォール回避。PDF・画像・動画・音声など HTML 以外のファイル。");
   }
   lines.push("- selections の url は、この呼び出しの検索結果に実際に表示された URL をそのまま書く。記憶や推測で URL を作らない（検索結果に無い URL は破棄される）。");
   lines.push("- open_page でページを開いて読む必要はない。");

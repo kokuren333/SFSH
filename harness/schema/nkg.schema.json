@@ -675,6 +675,9 @@
                 "unknown"
               ]
             },
+            "basis": {
+              "type": "string"
+            },
             "holder_policy_note": {
               "type": "string"
             },

@@ -169,7 +169,7 @@ export function makeFakeModels(base: string): FakeModels {
                 { source_id: sourceIdFor(u(PAGES.official.path)), quote: `『${TITLE}』は${CREATOR}による長編小説` },
                 { source_id: sourceIdFor(u(PAGES.library.path)), quote: `書名：${TITLE}` },
               ],
-              aliases_seen: [],
+              creator_death_years: [], aliases_seen: [],
             },
           ],
         };

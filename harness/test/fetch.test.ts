@@ -391,3 +391,15 @@ test("programmer errors reject fetchAll", async (t) => {
   await assert.rejects(createFetcher().fetchAll([], ctx), TypeError);
   assert.throws(() => createFetcher({ denylist: { domains: [], patterns: [{ pattern: "[", reason: "invalid regex" }] } }), SyntaxError);
 });
+
+test("denylist original_text patterns relax only with allowOriginalText (PD rule)", () => {
+  const injected = loadDenylist({ domains: [], patterns: [{ pattern: "/fulltext/", reason: "original-work full-text body", original_text: true }, { pattern: "/pirate/", reason: "path" }] });
+  assert.equal(isDenied("https://example.jp/fulltext/1.html", injected).denied, true);
+  assert.equal(isDenied("https://example.jp/fulltext/1.html", injected, { allowOriginalText: true }).denied, false);
+  // entries not flagged original_text still apply under the flag
+  assert.equal(isDenied("https://example.jp/pirate/1.html", injected, { allowOriginalText: true }).denied, true);
+  // the shipped config: Aozora full text denied by default, allowed for PD-judged works; card pages unaffected
+  assert.equal(isDenied("https://www.aozora.gr.jp/cards/0001/files/1.html").denied, true);
+  assert.equal(isDenied("https://www.aozora.gr.jp/cards/0001/files/1.html", undefined, { allowOriginalText: true }).denied, false);
+  assert.equal(isDenied("https://www.aozora.gr.jp/cards/0001/card1.html", undefined, { allowOriginalText: true }).denied, false);
+});

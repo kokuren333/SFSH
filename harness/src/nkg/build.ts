@@ -705,6 +705,7 @@ function buildWork(ctx: StageContext, inp: S2Inputs, phases: Phase[]): NkgWork {
       copyright_status: COPYRIGHT.has(rights.copyright_status) ? rights.copyright_status : "unknown",
       holder_policy_note: typeof rights.holder_policy_note === "string" ? rights.holder_policy_note : "",
       source_ids: Array.isArray(rights.source_ids) ? rights.source_ids.filter((s: unknown) => typeof s === "string") : [],
+      ...(typeof rights.basis === "string" ? { basis: rights.basis } : {}),
     },
     module_selection: inp.ms.module_selection,
     phases,

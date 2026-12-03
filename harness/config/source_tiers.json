@@ -44,5 +44,9 @@
   {"pattern": "nice.org.uk", "tier": "T1", "license": null, "note": "Clinical guidelines"},
   {"pattern": "jstage.jst.go.jp", "tier": "T1", "license": null, "note": "Primary journal articles"},
   {"pattern": "api.openalex.org", "tier": "T2", "license": null, "note": "Citation metadata index; citation is not independent verification"},
-  {"pattern": "api.semanticscholar.org", "tier": "T2", "license": null, "note": "Citation metadata index; citation is not independent verification"}
+  {"pattern": "api.semanticscholar.org", "tier": "T2", "license": null, "note": "Citation metadata index; citation is not independent verification"},
+  {"pattern": "aozora.gr.jp", "tier": "T1", "license": "public domain", "note": "Public-domain original texts; full text fetchable only for works judged public domain"},
+  {"pattern": "gutenberg.org", "tier": "T1", "license": "public domain", "note": "Public-domain original texts; full text fetchable only for works judged public domain"},
+  {"pattern": "wikisource.org", "tier": "T1", "license": "public domain", "note": "Public-domain original texts; full text fetchable only for works judged public domain"},
+  {"pattern": "archive.org", "tier": "T2", "license": null, "note": "Mixed collection; public-domain texts usable for works judged public domain"}
 ]

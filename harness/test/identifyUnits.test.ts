@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { applyMediumHint, decideTitleStatus, groupCandidates, normalizeReading, type VerifiedCandidate } from "../src/research/identify/decide.ts";
+import { applyMediumHint, decideRights, decideTitleStatus, groupCandidates, loadSource, normalizeReading, verifyCandidates, type VerifiedCandidate } from "../src/research/identify/decide.ts";
 import { matchIndex, normalizeQuery } from "../src/research/identify/normalize.ts";
 import { capSearchEvents } from "../src/research/identify/index.ts";
 import type { SourceCard, Tier } from "../src/research/types.ts";
@@ -196,4 +196,36 @@ test("normalizeReading folds katakana to hiragana; capSearchEvents keeps the fir
   const r = capSearchEvents([ev(1, "search"), ev(2, "open_page"), ev(3, "search"), ev(4, "search")], 2);
   assert.equal(r.observed, 3);
   assert.deepEqual(r.events.map((e) => e.itemId), ["w1", "w2", "w3"]);
+});
+
+// ------------------------------------------------------------------ rights (PD rule, Ren 2026-12-03)
+
+test("verifyCandidates: creator death years need a verbatim quote that states the year", () => {
+  const c1 = { source_id: "s1", tier: "T3", site_key: "wikipedia.org" } as SourceCard;
+  const sources = new Map([["s1", loadSource(c1, "『試験小説』は日本の小説。著者の山田太郎（1900年 - 1950年）は小説家。")]]);
+  const base = { title: "試験小説", title_original: null, title_reading: "しけんしょうせつ", medium: "novel" as const, creators: ["山田太郎"], first_release_year: 1930, evidence: [{ source_id: "s1", quote: "『試験小説』は日本の小説" }], aliases_seen: [] };
+  const ok = verifyCandidates([{ ...base, creator_death_years: [{ name: "山田太郎", death_year: 1950, source_id: "s1", quote: "著者の山田太郎（1900年 - 1950年）" }] }], sources).kept[0];
+  assert.equal(ok.creator_deaths?.length, 1);
+  assert.equal(ok.creator_deaths?.[0].death_year, 1950);
+  const noYear = verifyCandidates([{ ...base, creator_death_years: [{ name: "山田太郎", death_year: 1950, source_id: "s1", quote: "著者の山田太郎" }] }], sources).kept[0];
+  assert.equal(noYear.creator_deaths?.length, 0);
+  const fabricated = verifyCandidates([{ ...base, creator_death_years: [{ name: "山田太郎", death_year: 1950, source_id: "s1", quote: "山田太郎は1950年に死去した" }] }], sources).kept[0];
+  assert.equal(fabricated.creator_deaths?.length, 0);
+});
+
+test("decideRights: PD only when every creator's verified death is past the 70-year term", () => {
+  const death = (name: string, death_year: number) => ({ name, death_year, source_id: "s1", offset: 0, length: 1 });
+  assert.equal(decideRights({ creators: ["山田太郎"], creator_deaths: [death("山田太郎", 1950)] }, 2026).copyright_status, "public_domain");
+  // boundary: died 1955 -> term ends 31 Dec 2025 -> PD in 2026; died 1956 -> still protected in 2026
+  assert.equal(decideRights({ creators: ["山田太郎"], creator_deaths: [death("山田太郎", 1955)] }, 2026).copyright_status, "public_domain");
+  assert.equal(decideRights({ creators: ["山田太郎"], creator_deaths: [death("山田太郎", 1956)] }, 2026).copyright_status, "in_copyright");
+  // author PD but the translator's death is unverified -> unknown (never PD on partial evidence)
+  assert.equal(decideRights({ creators: ["山田太郎", "翻訳者"], creator_deaths: [death("山田太郎", 1950)] }, 2026).copyright_status, "unknown");
+  // one verified in-term death proves in_copyright even when another creator is unverified
+  assert.equal(decideRights({ creators: ["山田太郎", "翻訳者"], creator_deaths: [death("山田太郎", 2000)] }, 2026).copyright_status, "in_copyright");
+  assert.equal(decideRights({ creators: [], creator_deaths: [] }, 2026).copyright_status, "unknown");
+  assert.equal(decideRights({ creators: ["山田太郎"], creator_deaths: [] }, 2026).copyright_status, "unknown");
+  const pd = decideRights({ creators: ["山田太郎"], creator_deaths: [death("山田太郎", 1950)] }, 2026);
+  assert.deepEqual(pd.source_ids, ["s1"]);
+  assert.ok(pd.basis.includes("1950"));
 });

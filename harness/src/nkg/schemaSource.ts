@@ -347,6 +347,7 @@ export function buildNkgSchema(): Json {
           properties: {
             state: str(),
             copyright_status: { enum: ["in_copyright", "public_domain", "unknown"] },
+            basis: str(),
             holder_policy_note: str(),
             source_ids: { type: "array", items: str() },
           },

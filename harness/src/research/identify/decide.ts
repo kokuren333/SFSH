@@ -23,10 +23,21 @@ export interface VerifiedAlias {
   source_ids: string[];
 }
 
+/** A creator death year whose quote was verified verbatim against a fetched source (and states the year). */
+export interface VerifiedCreatorDeath {
+  name: string;
+  death_year: number;
+  source_id: string;
+  offset: number;
+  length: number;
+}
+
 export interface VerifiedCandidate {
   kind?: "fiction" | "nonfiction" | "mixed" | null;
   kind_reason?: string;
   kind_evidence?: VerifiedEvidence[];
+  /** Source-verified death years of rights holders (input to decideRights). */
+  creator_deaths?: VerifiedCreatorDeath[];
   title: string;
   title_original: string | null;
   title_reading: string | null;
@@ -108,8 +119,21 @@ export function verifyCandidates(raw: ExtractedCandidate[], sources: Map<string,
       return hit ? [{ source_id:e.source_id, offset:hit.offset, length:hit.length }] : [];
     });
     const kind = ["fiction", "nonfiction", "mixed"].includes(c.kind ?? "") && kindEvidence.length && c.kind_reason?.trim() ? c.kind : null;
+    // Death years count only when the quote is found verbatim in a fetched source AND the quote itself
+    // states the year — the same evidence discipline as title / kind (the model proposes, code verifies).
+    const creatorDeaths: VerifiedCreatorDeath[] = [];
+    for (const d of c.creator_death_years ?? []) {
+      const name = (d.name ?? "").normalize("NFKC").trim().replace(/\s+/gu, " ");
+      if (!name || d.death_year == null || !Number.isInteger(d.death_year)) continue;
+      const src = sources.get(d.source_id);
+      const hit = src && normKey(d.quote).includes(String(d.death_year)) ? findQuote(src.text, d.quote) : null;
+      if (!src || !hit) continue;
+      if (!creatorDeaths.some((v) => v.name === name && v.death_year === d.death_year && v.source_id === d.source_id)) {
+        creatorDeaths.push({ name, death_year: d.death_year, source_id: d.source_id, offset: hit.offset, length: hit.length });
+      }
+    }
     kept.push({
-      kind, kind_reason: c.kind_reason ?? "", kind_evidence: kindEvidence,
+      kind, kind_reason: c.kind_reason ?? "", kind_evidence: kindEvidence, creator_deaths: creatorDeaths,
       title,
       title_original: c.title_original?.trim() || null,
       title_reading: normalizeReading(c.title_reading),
@@ -130,7 +154,7 @@ export function groupCandidates(list: VerifiedCandidate[]): VerifiedCandidate[] 
     const k = `${normKey(c.title)}|${c.medium}`;
     const g = groups.get(k);
     if (!g) {
-      groups.set(k, { ...c, evidence: [...c.evidence], aliases: c.aliases.map((a) => ({ ...a, source_ids: [...a.source_ids] })), creators: [...c.creators] });
+      groups.set(k, { ...c, evidence: [...c.evidence], aliases: c.aliases.map((a) => ({ ...a, source_ids: [...a.source_ids] })), creators: [...c.creators], creator_deaths: [...(c.creator_deaths ?? [])] });
       continue;
     }
     for (const e of c.evidence) if (!g.evidence.some((v) => v.source_id === e.source_id && v.offset === e.offset)) g.evidence.push(e);
@@ -144,6 +168,7 @@ export function groupCandidates(list: VerifiedCandidate[]): VerifiedCandidate[] 
     }
     if (g.kind && c.kind && g.kind !== c.kind) { g.kind = null; g.kind_reason = "conflicting kind evidence"; }
     g.kind_evidence = [...(g.kind_evidence ?? []), ...(c.kind_evidence ?? [])];
+    g.creator_deaths = [...(g.creator_deaths ?? []), ...(c.creator_deaths ?? [])].filter((d, i, arr) => arr.findIndex((x) => x.name === d.name && x.death_year === d.death_year && x.source_id === d.source_id) === i);
     g.creators = uniq([...g.creators, ...c.creators]);
     g.title_original ??= c.title_original;
     g.title_reading ??= c.title_reading;
@@ -182,6 +207,65 @@ export function applyMediumHint<T extends { medium: string }>(list: T[], hint: s
   const f = list.filter((c) => c.medium === h);
   if (f.length > 0 && f.length < list.length) return { list: f, applied: true };
   return { list, applied: false };
+}
+
+export interface RightsDecision {
+  copyright_status: "in_copyright" | "public_domain" | "unknown";
+  /** Why (recorded in work.json rights.basis). */
+  basis: string;
+  /** Sources whose verified quotes back the death years used. */
+  source_ids: string[];
+}
+
+/**
+ * Rights judgment (Ren rule, 2026-12-03), deterministic like the kind rule — the model only extracts
+ * death years, this code decides. Under the Japanese Copyright Act an individual work is protected until
+ * 31 December of the 70th year after the author's death, so it is public domain only when EVERY named
+ * creator (authors, translators, editors — every rights holder in `creators`) has a source-verified death
+ * year and the latest of them satisfies death_year + 70 < currentYear. One verified death inside the term
+ * proves in_copyright. Anything else (a creator with no verified death year, no named creators) stays
+ * "unknown" and the harness behaves exactly as before — this judgment never blocks a work.
+ */
+export function decideRights(c: Pick<VerifiedCandidate, "creators" | "creator_deaths">, currentYear: number): RightsDecision {
+  const deaths = c.creator_deaths ?? [];
+  const source_ids = uniq(deaths.map((d) => d.source_id)).sort();
+  const byCreator = new Map<string, number>();
+  for (const d of deaths) {
+    const k = normKey(d.name);
+    const prev = byCreator.get(k);
+    if (prev === undefined || d.death_year > prev) byCreator.set(k, d.death_year);
+  }
+  const creators = uniq((c.creators ?? []).map((x) => x.trim()).filter(Boolean));
+  if (creators.length > 0 && creators.every((name) => byCreator.has(normKey(name)))) {
+    const latest = Math.max(...creators.map((name) => byCreator.get(normKey(name))!));
+    if (latest + 70 < currentYear) {
+      return {
+        copyright_status: "public_domain",
+        basis: `著作者全員の没年を出典で確認（最新の没年は ${latest} 年）。日本国著作権法の保護期間（死後70年、その年の12月31日まで）を経過している。`,
+        source_ids,
+      };
+    }
+    return {
+      copyright_status: "in_copyright",
+      basis: `著作者の没年（最新 ${latest} 年）は死後70年の保護期間内（満了は ${latest + 71} 年）。`,
+      source_ids,
+    };
+  }
+  const inTerm = [...byCreator.values()].filter((y) => y + 70 >= currentYear).sort((a, b) => b - a);
+  if (inTerm.length > 0) {
+    return {
+      copyright_status: "in_copyright",
+      basis: `権利者の没年 ${inTerm[0]} 年が死後70年の保護期間内（満了は ${inTerm[0]! + 71} 年）。`,
+      source_ids,
+    };
+  }
+  return {
+    copyright_status: "unknown",
+    basis: creators.length > 0
+      ? "著作者全員の没年を確認できる出典がそろわず、権利状態は判定できない。"
+      : "著作者が特定できず、権利状態は判定できない。",
+    source_ids,
+  };
 }
 
 /** §4.6-5: confirmed iff ≥1 T1 card, or ≥2 T2 cards with distinct site_key, among the verified evidence. */

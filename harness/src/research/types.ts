@@ -132,6 +132,13 @@ export interface FetchContext {
   existing: SourceCard[];
   /** Tests only: allow 127.0.0.1 / private addresses. Production: false. */
   allowPrivateAddresses?: boolean;
+  /**
+   * PD rule (Ren 2026-12-03): true when the work in workDir was judged public domain at identification
+   * (work.json rights.copyright_status). Denylist entries flagged as original-text blocks (e.g. Aozora
+   * Bunko full-text files) then do not apply, so the original text itself can be fetched as a primary
+   * source. Absent/false keeps the previous behaviour exactly.
+   */
+  allowOriginalText?: boolean;
   now?: () => Date;
   /** Job id stamped on every FetchDecision (CP-025). */
   jobId?: string;

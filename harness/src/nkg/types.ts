@@ -259,6 +259,8 @@ export interface NkgWork {
     copyright_status: "in_copyright" | "public_domain" | "unknown";
     holder_policy_note: string;
     source_ids: string[];
+    /** Basis of the identification-stage rights judgment (present when judged; Ren rule 2026-12-03). */
+    basis?: string;
   };
   module_selection: ModuleChoice[];
   phases: Phase[];

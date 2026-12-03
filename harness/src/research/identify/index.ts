@@ -23,6 +23,7 @@ import type { IndexEntry, Work, WorksIndex } from "../../works/types.ts";
 import {
   applyMediumHint,
   attestingSources,
+  decideRights,
   decideTitleStatus,
   groupCandidates,
   loadSource,
@@ -448,6 +449,21 @@ function resolveCandidate(r: ResolveContext): IdentifyResult {
   work.kind_basis = { reason: cand.kind_reason ?? "", source_ids: [...new Set((cand.kind_evidence ?? []).map(e => e.source_id))] };
   work.history.push({ at:now, event:"kind_identified", job_id:input.jobId, detail:JSON.stringify(work.kind_basis) + ` kind=${work.kind}` });
   log(`S0 kind=${work.kind}: ${work.kind_basis.reason} sources=${work.kind_basis.source_ids.join(",")}`);
+  // Rights judgment (Ren rule 2026-12-03): deterministic, from the candidate's source-verified creator
+  // death years. Recorded in work.json; a public_domain judgment is what later lets the research stages
+  // fetch the original full text as a primary source. An unknown judgment never overwrites a recorded one.
+  const rightsDecision = decideRights(cand, Number(now.slice(0, 4)));
+  if (!existed || rightsDecision.copyright_status !== "unknown" || !work.rights) {
+    work.rights = {
+      state: rightsDecision.copyright_status === "unknown" ? "unchecked" : "checked",
+      copyright_status: rightsDecision.copyright_status,
+      holder_policy_note: "",
+      source_ids: rightsDecision.source_ids,
+      basis: rightsDecision.basis,
+    };
+    work.history.push({ at: now, event: "rights_judged", job_id: input.jobId, detail: `${rightsDecision.copyright_status}: ${rightsDecision.basis}` });
+  }
+  log(`S0 rights=${rightsDecision.copyright_status}: ${rightsDecision.basis}`);
   writeWork(target, work);
   rebuildIndex(deps.worksDir);
   metrics.alias = aliasOutcome;
@@ -494,7 +510,7 @@ export function finalizeStagedCandidate(
   const tracedList: Traced[] =
     (trace.finalists as Traced[] | undefined) ?? applyMediumHint((trace.verified as Traced[] | undefined) ?? [], normalizeMediumHint(input.mediumHint)).list;
   const finalists: VerifiedCandidate[] = tracedList.map((c) => ({
-    kind: c.kind, kind_reason:c.kind_reason, kind_evidence:c.kind_evidence,
+    kind: c.kind, kind_reason:c.kind_reason, kind_evidence:c.kind_evidence, creator_deaths:c.creator_deaths ?? [],
     title: c.title,
     title_original: c.title_original ?? null,
     title_reading: c.title_reading,
@@ -732,7 +748,7 @@ function mergeStaging(staging: string, target: string): void {
 
 function traceCandidate(c: VerifiedCandidate) {
   return {
-    kind: c.kind, kind_reason:c.kind_reason, kind_evidence:c.kind_evidence,
+    kind: c.kind, kind_reason:c.kind_reason, kind_evidence:c.kind_evidence, creator_deaths:c.creator_deaths ?? [],
     title: c.title,
     title_original: c.title_original,
     medium: c.medium,

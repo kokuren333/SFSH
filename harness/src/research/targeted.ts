@@ -17,6 +17,7 @@ import { ASPECT_GUIDE, type WorkBrief } from "./prompts/common.ts";
 import { buildTargetSearchPrompt, TARGET_MAX_SELECTIONS } from "./prompts/search.ts";
 import { appendGaps, RESEARCH_FILES, readClaims, readClaimsReview, readFetchLog, readSources } from "./researchIo.ts";
 import { lunaSearch, processSearch, type CallOutcome } from "./search.ts";
+import { isPublicDomainWork } from "./rights.ts";
 import type { ResearchGap } from "./types.ts";
 
 /**
@@ -106,7 +107,7 @@ export async function targetedRound(
   const task = `s1.${o.stage}.r${o.round}`;
   const called = await pool(targets, stageWidth("search"), async (t) => { // A14: parallel.json stages.search
     try {
-      return await lunaSearch(ctx, task, buildTargetSearchPrompt({ work: o.work, target: t.target, aspects: t.aspects, maxSearches: per, hints: t.hints, avoidUrls: avoid }));
+      return await lunaSearch(ctx, task, buildTargetSearchPrompt({ work: o.work, publicDomain: isPublicDomainWork(ctx.workDir), target: t.target, aspects: t.aspects, maxSearches: per, hints: t.hints, avoidUrls: avoid }));
     } catch (e) {
       return e as Error;
     }

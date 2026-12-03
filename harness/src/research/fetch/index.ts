@@ -112,7 +112,7 @@ export function createFetcher(opts: FetcherOptions = {}): Fetcher {
 
   async function guard(url: URL, ctx: FetchContext): Promise<void> {
     if (!ctx.allowPrivateAddresses && await hasPrivateAddress(url)) throw new Skipped("private_address", "Hostname resolves to a private or loopback address");
-    const denied = isDenied(url.href, denylist);
+    const denied = isDenied(url.href, denylist, { allowOriginalText: ctx.allowOriginalText === true });
     if (denied.denied) throw new Skipped("denylisted", denied.reason!);
   }
 

@@ -173,7 +173,7 @@ function madokaCandidate(opts: { sources?: string[]; aliasesSeen?: boolean } = {
     creators: ["Magica Quartet", "新房昭之"],
     first_release_year: 2011,
     evidence: sources.map((u) => ({ source_id: sidOf(u), quote: quotes[u] })),
-    aliases_seen: opts.aliasesSeen ? [{ text: "まどマギ", kind: "common", source_id: sidOf(U_WIKI), quote: "略称は「まどマギ」" }] : [],
+    creator_death_years: [], aliases_seen: opts.aliasesSeen ? [{ text: "まどマギ", kind: "common", source_id: sidOf(U_WIKI), quote: "略称は「まどマギ」" }] : [],
   };
 }
 
@@ -353,7 +353,7 @@ async function statusFor(pages: Record<string, Page>, quotesOk = true) {
     creators: [],
     first_release_year: 2001,
     evidence: urls.map((u) => ({ source_id: sidOf(u), quote: quotesOk ? "『テスト作品』は" : "『テスト作品』という記憶" })),
-    aliases_seen: [],
+    creator_death_years: [], aliases_seen: [],
   };
   const luna = fakeLuna({ results: urls, candidates: [cand] });
   const r = await identify({ jobId: "job-st", workQuery: "テスト作品", mediumHint: null }, deps(worksDir, luna, new FakeFetcher(pages)));
@@ -393,7 +393,7 @@ test("evidence must cite a fetched source and contain the title (memory-only / o
       { source_id: "s0000000000", quote: "『テスト作品』は" }, // no such card
       { source_id: sidOf(u), quote: "2001年刊行の小説" }, // found, but does not contain the title
     ],
-    aliases_seen: [],
+    creator_death_years: [], aliases_seen: [],
   };
   const r = await identify({ jobId: "j", workQuery: "テスト", mediumHint: null }, deps(worksDir, fakeLuna({ results: [u], candidates: [cand] }), new FakeFetcher({ [u]: page("T1", "pub.example") })));
   assert.equal(r.status, "clarifying");
@@ -408,7 +408,7 @@ test("provisional title is upgraded to confirmed when later evidence meets the r
   const pages = { [fan]: page("T4", "fan.example"), [pub]: page("T1", "pub.example") };
   const mk = (u: string): ExtractedCandidate => ({
     title: "テスト作品", title_original: null, title_reading: "てすと さくひん", medium: "novel", creators: [], first_release_year: 2001,
-    evidence: [{ source_id: sidOf(u), quote: "『テスト作品』は" }], aliases_seen: [],
+    evidence: [{ source_id: sidOf(u), quote: "『テスト作品』は" }], creator_death_years: [], aliases_seen: [],
   });
   const r1 = await identify({ jobId: "j1", workQuery: "テスト作品", mediumHint: null }, deps(worksDir, fakeLuna({ results: [fan], candidates: [mk(fan)] }), new FakeFetcher(pages)));
   assert.equal(r1.resolved!.title_status, "provisional");
@@ -503,12 +503,12 @@ function tokiRun(worksDir: string, hint: string | null, jobId: string) {
   };
   const cands: ExtractedCandidate[] = [
     { title: "時をかける少女", title_original: null, title_reading: "とき を かける しょうじょ", medium: "novel", creators: ["筒井康隆"], first_release_year: 1967,
-      evidence: [{ source_id: sidOf(uN), quote: "筒井康隆『時をかける少女』" }], aliases_seen: [] },
+      evidence: [{ source_id: sidOf(uN), quote: "筒井康隆『時をかける少女』" }], creator_death_years: [], aliases_seen: [] },
     { title: "時をかける少女", title_original: null, title_reading: "とき を かける しょうじょ", medium: "film", creators: ["細田守"], first_release_year: 2006,
-      evidence: [{ source_id: sidOf(uF), quote: "アニメーション映画『時をかける少女』" }], aliases_seen: [] },
+      evidence: [{ source_id: sidOf(uF), quote: "アニメーション映画『時をかける少女』" }], creator_death_years: [], aliases_seen: [] },
     // duplicate of the novel candidate with a later (wrong) year → grouped, earliest year kept
     { title: "時をかける 少女", title_original: null, title_reading: null, medium: "novel", creators: [], first_release_year: 1976,
-      evidence: [{ source_id: sidOf(uN), quote: "『時をかける少女』（ときをかけるしょうじょ）" }], aliases_seen: [] },
+      evidence: [{ source_id: sidOf(uN), quote: "『時をかける少女』（ときをかけるしょうじょ）" }], creator_death_years: [], aliases_seen: [] },
   ];
   const luna = fakeLuna({ results: [uN, uF], candidates: cands });
   return identify({ jobId, workQuery: "時かけ", mediumHint: hint }, deps(worksDir, luna, new FakeFetcher(pages)));
@@ -549,7 +549,7 @@ test("no usable kana reading → clarifying no_reading, no work created", async 
   const u = "https://pub.example/a";
   const cand: ExtractedCandidate = {
     title: "テスト作品", title_original: null, title_reading: "テスト作品", medium: "novel", creators: [], first_release_year: 2001,
-    evidence: [{ source_id: sidOf(u), quote: "『テスト作品』は" }], aliases_seen: [],
+    evidence: [{ source_id: sidOf(u), quote: "『テスト作品』は" }], creator_death_years: [], aliases_seen: [],
   };
   const r = await identify({ jobId: "jr", workQuery: "テスト作品", mediumHint: null }, deps(worksDir, fakeLuna({ results: [u], candidates: [cand] }), new FakeFetcher({ [u]: page("T1", "pub.example") })));
   assert.equal(r.status, "clarifying");
@@ -563,7 +563,7 @@ test("verified aliases_seen are recorded as attested; unverifiable ones are drop
     results: [U_OFFICIAL, U_WIKI],
     candidates: [{
       ...madokaCandidate({ aliasesSeen: true }),
-      aliases_seen: [
+      creator_death_years: [], aliases_seen: [
         { text: "まどマギ", kind: "common", source_id: sidOf(U_WIKI), quote: "略称は「まどマギ」" },
         { text: "まどまぎ", kind: "official_alt", source_id: sidOf(U_WIKI), quote: "略称は「まどまぎ」" }, // not in text
       ],
@@ -591,7 +591,7 @@ test("A16: 「N作目」 never resolves to the base work through the index short
   const cand = (title: string, reading: string, year: number, url: string, quote: string): ExtractedCandidate => ({
     title, title_original: null, title_reading: reading, medium: "film",
     creators: ["ウォシャウスキー"], first_release_year: year,
-    evidence: [{ source_id: sidOf(url), quote }], aliases_seen: [],
+    evidence: [{ source_id: sidOf(url), quote }], creator_death_years: [], aliases_seen: [],
   });
   // 1. the base work enters the index
   const luna1 = fakeLuna({ results: [U_BASE], candidates: [cand("マトリックス", "まっとりくす", 1999, U_BASE, "映画『マトリックス』公式ページ")] });

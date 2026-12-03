@@ -19,6 +19,7 @@ import {
   readSources,
   writeBudget,
 } from "./researchIo.ts";
+import { isPublicDomainWork } from "./rights.ts";
 import type { ResearchGap, Tier } from "./types.ts";
 import type { Allowance } from "./frames.ts";
 
@@ -266,6 +267,8 @@ export async function processSearch(ctx: StageContext, called: Awaited<ReturnTyp
   let skipped = 0;
   let gets = 0;
   let deferred = 0;
+  // PD rule (Ren 2026-12-03): only a work judged public domain at identification may fetch original texts.
+  const allowOriginalText = isPublicDomainWork(ctx.workDir);
   if (toFetch.length) {
     // AMENDMENT 12: with a frame allowance, hand the fetcher only as many candidates as GETs are left, and top up
     // with the next candidates when some were skipped without a GET (robots / duplicate / denylist). Candidates
@@ -277,7 +280,7 @@ export async function processSearch(ctx: StageContext, called: Awaited<ReturnTyp
       const chunk = rest.slice(0, n);
       rest = rest.slice(n);
       const existing = readSources(ctx.workDir);
-      const fr = await ctx.fetcher.fetchAll(chunk, { workDir: ctx.workDir, budget, existing, now: ctx.now, jobId: ctx.jobId });
+      const fr = await ctx.fetcher.fetchAll(chunk, { workDir: ctx.workDir, budget, existing, now: ctx.now, jobId: ctx.jobId, allowOriginalText });
       appendSources(ctx.workDir, fr.cards);
       appendFetchLog(ctx.workDir, fr.decisions);
       appendGaps(ctx.workDir, fr.gaps);
@@ -294,7 +297,7 @@ export async function processSearch(ctx: StageContext, called: Awaited<ReturnTyp
     }
     if (rest.length && budget.fetchesUsed >= budget.limits.fetches) {
       // the job budget itself (not a frame allowance) is used up: let the fetcher record budget_exceeded + gaps (§1.3-5)
-      const fr = await ctx.fetcher.fetchAll(rest, { workDir: ctx.workDir, budget, existing: readSources(ctx.workDir), now: ctx.now, jobId: ctx.jobId });
+      const fr = await ctx.fetcher.fetchAll(rest, { workDir: ctx.workDir, budget, existing: readSources(ctx.workDir), now: ctx.now, jobId: ctx.jobId, allowOriginalText });
       appendFetchLog(ctx.workDir, fr.decisions);
       appendGaps(ctx.workDir, fr.gaps);
       skipped += fr.decisions.length;
@@ -347,6 +350,7 @@ export async function runSearch(ctx: StageContext, opts: RunSearchOptions): Prom
     round: opts.round,
     hints: paperHints(ctx.workDir).length ? [...(opts.hints??[]),...paperHints(ctx.workDir)] : opts.hints,
     instructionUrls: opts.instructionUrls,
+    publicDomain: isPublicDomainWork(ctx.workDir),
     avoidUrls: [...new Set([...readSources(ctx.workDir).map((c) => c.url), ...readFetchLog(ctx.workDir).map((d) => d.url)])],
   });
   const main = await searchCall(ctx, {
@@ -450,6 +454,7 @@ async function runSupplement(ctx: StageContext, opts: RunSearchOptions, searches
         aspectGuide: guideLine(aspect),
         maxSearches: cap,
         round: opts.round,
+        publicDomain: isPublicDomainWork(ctx.workDir),
         avoidUrls: [...new Set([...readSources(ctx.workDir).map((c) => c.url), ...readFetchLog(ctx.workDir).map((d) => d.url)])],
       });
       outc.calls++;

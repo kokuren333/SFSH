@@ -16,6 +16,20 @@ export interface WorkAlias {
 
 export type WorkMedium = "book" | "novel" | "manga" | "anime" | "film" | "drama" | "game" | "other";
 
+/**
+ * Rights judgment recorded by S0 identification (deterministic rule: decideRights in
+ * research/identify/decide.ts; Ren rule 2026-12-03). Mirrors the NKG work.rights shape.
+ * Absent on works identified before the rule existed — treated as unchecked / unknown.
+ */
+export interface WorkRights {
+  state: string;
+  copyright_status: "in_copyright" | "public_domain" | "unknown";
+  holder_policy_note: string;
+  source_ids: string[];
+  /** Basis of the judgment (verified creator death years + the Japanese death + 70 years term). */
+  basis?: string;
+}
+
 export interface WorkHistoryEntry {
   at: string;
   /** e.g. "created", "merged", "alias_added", "title_confirmed", "title_changed". */
@@ -49,6 +63,7 @@ export interface Work {
   tags: string[];
   first_release_year: number | null;
   publish_mode: "Public" | "Restricted";
+  rights?: WorkRights;
   history: WorkHistoryEntry[];
   first_published_at: string | null;
   updated_at: string | null;
