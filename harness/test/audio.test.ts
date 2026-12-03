@@ -12,10 +12,12 @@ import { cueAt, formatTime, parseAudioData } from '../../site/src/client/tts.ts'
 
 const para = (index: number, key: string) => ({ index, key, source: `本文${index}`, source_hash: 'x', kana: `ほんぶん${index}`, fallback: false });
 
-test('audio: top-page selection prefers the book summary; other works read synopsis + overview', () => {
-  const book = [para(0, 'book/summary/0/heading'), para(1, 'book/summary/0/0'), para(2, 'book/thesis/0/0'), para(3, 'synopsis/0/0')];
-  assert.deepEqual(selectTopParagraphs(book).map(p => p.index), [0, 1]);
-  const fiction = [para(0, 'synopsis/intro/0/0'), para(1, 'synopsis/0/0'), para(2, 'overview/0/0'), para(3, 'book/x/0/0')];
+test('audio: top-page selection is the whole kana inventory (already top-page-scoped by topParagraphs)', () => {
+  // Book works: the top page renders the summary AND every module section (thesis/arguments/…),
+  // so all of them are read — filtering to book/summary/ was the 2026-12-03 coverage defect.
+  const book = [para(0, 'book/summary/0/heading'), para(1, 'book/summary/0/0'), para(2, 'book/thesis/0/0'), para(3, 'book/criticism/0/0')];
+  assert.deepEqual(selectTopParagraphs(book).map(p => p.index), [0, 1, 2, 3]);
+  const fiction = [para(0, 'synopsis/intro/0/0'), para(1, 'synopsis/0/0'), para(2, 'overview/0/0')];
   assert.deepEqual(selectTopParagraphs(fiction).map(p => p.index), [0, 1, 2]);
   assert.deepEqual(selectTopParagraphs([]), []);
 });

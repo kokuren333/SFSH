@@ -30,14 +30,17 @@ export interface AudioManifest {
 }
 
 /**
- * The top-page reading body, as paragraph keys of the validated kana playback list:
- * a book work reads its summary page (要旨) — the PoC scope Ren approved; any other work reads the
- * synopsis and overview that its top page renders. Chapter / subpage paragraphs are never included.
+ * The top-page reading body: the validated kana playback list AS A WHOLE.
+ * `topParagraphs()` (site/src/kana.ts) already scopes that inventory to exactly what the top page
+ * renders and what the old Web Speech player read — for a book work the full 要旨（全編）, i.e. the
+ * summary document AND every module section (thesis / arguments / concepts / …), because the top
+ * page renders all of that prose; for other works the synopsis + overview. Detail-only subpage
+ * material never enters the inventory, so no further filtering belongs here. (An earlier version
+ * filtered to `book/summary/` only and silently synthesised ~10% of the top page — Ren caught it
+ * 2026-12-03; do not reintroduce a prefix filter.)
  */
 export function selectTopParagraphs(paragraphs: KanaParagraph[]): KanaParagraph[] {
-  const summary = paragraphs.filter(p => p.key.startsWith('book/summary/'));
-  if (summary.length) return summary;
-  return paragraphs.filter(p => p.key.startsWith('synopsis/') || p.key.startsWith('overview/'));
+  return paragraphs;
 }
 
 // ------------------------------------------------------------------ ffmpeg helpers
@@ -68,12 +71,12 @@ export interface MixResult { inputI: number; inputTp: number; gainDb: number; ou
  * when that gain would push the true peak over the ceiling, the peak wins and the gain is reduced
  * (static trim only — no limiter, compressor or any other dynamic processing).
  */
-export async function applyVoiceContract(inWav: string, outMp3: string, targetI: number, tpCeil: number): Promise<MixResult> {
+export async function applyVoiceContract(inWav: string, outMp3: string, targetI: number, tpCeil: number, bitrateKbps: number): Promise<MixResult> {
   const before = await measureLoudness(inWav);
   let gain = targetI - before.i;
   if (before.tp + gain > tpCeil) gain = tpCeil - before.tp;
   gain = Math.round(gain * 100) / 100;
-  await runTool('ffmpeg', ['-hide_banner', '-y', '-i', inWav, '-af', `volume=${gain}dB`, '-codec:a', 'libmp3lame', '-b:a', '32k', '-ac', '1', '-ar', '24000', outMp3]);
+  await runTool('ffmpeg', ['-hide_banner', '-y', '-i', inWav, '-af', `volume=${gain}dB`, '-codec:a', 'libmp3lame', '-b:a', `${bitrateKbps}k`, '-ac', '1', '-ar', '24000', outMp3]);
   const after = await measureLoudness(outMp3);
   return { inputI: before.i, inputTp: before.tp, gainDb: gain, outputI: after.i, outputTp: after.tp };
 }
@@ -198,7 +201,7 @@ export async function generateWorkAudio(workDir: string, opts: GenerateAudioOpti
     // Deterministic mix contract + encode.
     const tMix = Date.now();
     const mp3Tmp = path.join(tmp, AUDIO_FILE);
-    const mix = await applyVoiceContract(wavPath, mp3Tmp, cfg.target_lufs, cfg.true_peak_max_dbtp);
+    const mix = await applyVoiceContract(wavPath, mp3Tmp, cfg.target_lufs, cfg.true_peak_max_dbtp, cfg.bitrate_kbps);
     const mixSec = (Date.now() - tMix) / 1000;
     const mp3 = fs.readFileSync(mp3Tmp);
     const mp3Path = path.join(dir, AUDIO_FILE);
