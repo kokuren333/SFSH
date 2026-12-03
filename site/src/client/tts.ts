@@ -59,6 +59,38 @@ export function collapseText(text: string): string {
   return text.replace(/\s+/g, ' ').trim();
 }
 
+/**
+ * Map cues to DOM blocks (cueIndex -> blockIndex), both sides in document order, matched by
+ * collapsed source text. The cue list comes from the kana inventory and the blocks from the
+ * rendered page; the two can diverge — a cue whose text is not rendered as a block (e.g. an
+ * intro heading the renderer replaces with a fixed label) must NOT stall the whole map, so
+ * unmatched cues are skipped and matching resumes at the next cue. Mappings stay monotonic:
+ * a block never maps to a cue earlier than the previous block's cue.
+ */
+export function matchCueBlocks(blockTexts: string[], cues: TtsAudioCue[]): Map<number, number> {
+  const byText = new Map<string, number[]>();
+  cues.forEach((c, i) => {
+    const t = collapseText(c.source);
+    if (!t) return;
+    const q = byText.get(t);
+    if (q) q.push(i); else byText.set(t, [i]);
+  });
+  const map = new Map<number, number>();
+  let next = 0; // cues before this index are no longer eligible
+  blockTexts.forEach((raw, bi) => {
+    const t = collapseText(raw);
+    if (!t) return;
+    const q = byText.get(t);
+    if (!q) return;
+    while (q.length && q[0]! < next) q.shift();
+    if (!q.length) return;
+    const ci = q.shift()!;
+    map.set(ci, bi);
+    next = ci + 1;
+  });
+  return map;
+}
+
 export function formatTime(sec: number): string {
   if (!Number.isFinite(sec) || sec < 0) sec = 0;
   const s = Math.floor(sec), m = Math.floor(s / 60);
@@ -150,14 +182,11 @@ export function mount(options: TtsOptions): TtsController | null {
         blocks.add(b);
       }
     }
-    let next = 0;
-    for (const b of [...blocks].sort(byDocOrder)) {
-      if (next >= data.cues.length) break;
-      if (isHidden(b)) continue;
-      const text = collapseText(b.getAttribute('data-tts-source') ?? b.textContent ?? '');
-      if (text && text === collapseText(data.cues[next]!.source)) {
-        blockOfCue.set(next, b); cueOfBlock.set(b, next); next++;
-      }
+    const ordered = [...blocks].sort(byDocOrder).filter((b) => !isHidden(b));
+    const texts = ordered.map((b) => b.getAttribute('data-tts-source') ?? b.textContent ?? '');
+    for (const [ci, bi] of matchCueBlocks(texts, data.cues)) {
+      const b = ordered[bi]!;
+      blockOfCue.set(ci, b); cueOfBlock.set(b, ci);
     }
   }
 

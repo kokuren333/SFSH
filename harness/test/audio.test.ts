@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { currentAudio, parseWav, selectTopParagraphs, writeWav, type AudioManifest } from '../src/audio/generate.ts';
 import { loadAudioAllow, mergeAllow, processFile, sanitizeMarkup, NO_SKIN, type SkinAllow } from '../src/check/dist.ts';
-import { cueAt, formatTime, parseAudioData } from '../../site/src/client/tts.ts';
+import { cueAt, formatTime, matchCueBlocks, parseAudioData } from '../../site/src/client/tts.ts';
 
 const para = (index: number, key: string) => ({ index, key, source: `本文${index}`, source_hash: 'x', kana: `ほんぶん${index}`, fallback: false });
 
@@ -110,4 +110,27 @@ test('audio client: parseAudioData validates the cue payload; cueAt and formatTi
   assert.equal(cueAt(d!.cues, 0), 0); assert.equal(cueAt(d!.cues, 4.2), 0); assert.equal(cueAt(d!.cues, 4.5), 1); assert.equal(cueAt(d!.cues, 99), 1);
   assert.equal(cueAt(d!.cues, -1), -1);
   assert.equal(formatTime(0), '0:00'); assert.equal(formatTime(65.9), '1:05'); assert.equal(formatTime(600), '10:00');
+});
+
+test('audio client: matchCueBlocks skips cues with no rendered block instead of stalling the map', () => {
+  const cue = (index: number, source: string) => ({ index, key: `k${index}`, source, start: index * 5, end: index * 5 + 4 });
+  // Regression (2026-12-03, A25): the Inazuma top page's cue 0 is the synopsis intro heading,
+  // which the renderer replaces with a fixed label — no block carries its text. The old strict
+  // sequential matcher never advanced past it, so NO paragraph ever highlighted.
+  const cues = [cue(0, '導入見出し'), cue(1, '第一段落'), cue(2, '第二段落')];
+  const m = matchCueBlocks(['第一段落', '第二段落'], cues);
+  assert.equal(m.get(1), 0); assert.equal(m.get(2), 1); assert.equal(m.has(0), false);
+  // Full match still maps everything, in order.
+  const full = matchCueBlocks(['導入見出し', '第一段落', '第二段落'], cues);
+  assert.deepEqual([...full.entries()], [[0, 0], [1, 1], [2, 2]]);
+  // Extra blocks (navigation, warnings) are skipped without consuming cues.
+  const extra = matchCueBlocks(['注意書き', '導入見出し', '第一段落', '脚注', '第二段落'], cues);
+  assert.deepEqual([...extra.entries()], [[0, 1], [1, 2], [2, 4]]);
+  // Duplicate texts consume cues in order and never map backwards.
+  const dupCues = [cue(0, '同じ'), cue(1, '同じ'), cue(2, '別の')];
+  const dup = matchCueBlocks(['同じ', '同じ', '別の'], dupCues);
+  assert.deepEqual([...dup.entries()], [[0, 0], [1, 1], [2, 2]]);
+  // A block whose text only matches an already-passed cue does not remap.
+  const back = matchCueBlocks(['第一段落', '導入見出し'], cues.slice(0, 2));
+  assert.deepEqual([...back.entries()], [[1, 0]]);
 });
