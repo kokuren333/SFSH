@@ -106,6 +106,7 @@ export class LoggedModelPort implements ModelPort {
       costUsd: raw?.costUsd,
       raw: raw?.raw,
       error: error ? `${error.kind}: ${stripPrefix(error.message)}` : undefined,
+      writing: req.writing,
     });
     try {
       this.logger.append(line, at);

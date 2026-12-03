@@ -18,6 +18,10 @@
  *    C-2: an element whose unresolved types include `copied_phrase` is deleted (`copiedPhraseTargets`);
  *    other unresolved types (`too_concrete` especially) stay and go to `advisory` (`advisoryFrom`, §5.2).
  *  - `disputed` lowers the deterministic confidence by one grade (confidence.ts, §2.3).
+ *  - WS-5 (contract-review-gate G-1): `style` findings (writing suggestions from the writing_skills review fragment,
+ *    book / synopsis reviews only — STYLE_FINDINGS_SCHEMA) go through the revise round trip like the others, but
+ *    never decide the status: they do not make an element `disputed`, are never deleted and never stop publishing.
+ *    Unresolved ones are returned in `advisoryOnly` and recorded as advisory.
  */
 import type { ReviewState } from "./types.ts";
 
@@ -26,11 +30,18 @@ export const REVIEW_MAX_ROUNDS = 2;
 
 export const FINDING_TYPES = ["unsupported", "overreach", "too_concrete", "copied_phrase", "misclassified", "missing", "contradiction"] as const;
 export type FindingType = (typeof FINDING_TYPES)[number];
+/** WS-5: writing suggestions (advisory only; never disputed / deleted / publish-stopping — G-1). */
+export const ADVISORY_ONLY_TYPES = ["style"] as const;
+export type AdvisoryOnlyType = (typeof ADVISORY_ONLY_TYPES)[number];
+/** Finding types of the book / synopsis reviews (the 7 types + style). */
+export const STYLE_REVIEW_FINDING_TYPES = [...FINDING_TYPES, ...ADVISORY_ONLY_TYPES] as const;
+export type ReviewFindingType = FindingType | AdvisoryOnlyType;
+export const isAdvisoryOnly = (t: string): boolean => (ADVISORY_ONLY_TYPES as readonly string[]).includes(t);
 export type Severity = "low" | "medium" | "high";
 
 export interface RawFinding {
   target_id: string;
-  type: FindingType;
+  type: ReviewFindingType;
   severity: Severity;
   evidence: string;
 }
@@ -50,13 +61,13 @@ export interface ReviewRound {
 /** An element of the final state left `disputed`, with the unresolved findings of the last round that targeted it. */
 export interface UnresolvedEntry {
   target_id: string;
-  types: FindingType[];
+  types: ReviewFindingType[];
   findings: Finding[];
 }
 /** Advisory record (§3.3-2, §5.2): unresolved findings that do not delete the element. Picked up by S4. */
 export interface AdvisoryEntry {
   target_id: string;
-  type: FindingType;
+  type: ReviewFindingType;
   severity: Severity;
   evidence: string;
   round: number;
@@ -68,6 +79,8 @@ export interface ReviewOutcome<S> {
   counts: { findings: number; revised: number; declined: number; unanswered: number; rounds: number };
   /** WP-2.1: disputed elements of the final state and their unresolved findings (always filled by runReviewLoop). */
   unresolved?: UnresolvedEntry[];
+  /** WS-5: unresolved `style` findings per element (last round that raised style for it). Advisory only. */
+  advisoryOnly?: UnresolvedEntry[];
 }
 export interface ReviseInfo {
   /** True for the last round allowed by maxRounds (unresolved findings stay unresolved after this). */
@@ -89,6 +102,30 @@ export const FINDINGS_SCHEMA = {
         properties: {
           target_id: { type: "string" },
           type: { type: "string", enum: [...FINDING_TYPES] },
+          severity: { type: "string", enum: ["low", "medium", "high"] },
+          evidence: { type: "string" },
+        },
+      },
+    },
+  },
+} as const;
+
+/** WS-5: FINDINGS_SCHEMA + the advisory-only `style` type. Used only by the book and synopsis reviews (S2 / page
+ *  reviews keep FINDINGS_SCHEMA). OpenAI-strict like FINDINGS_SCHEMA. */
+export const STYLE_FINDINGS_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["findings"],
+  properties: {
+    findings: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["target_id", "type", "severity", "evidence"],
+        properties: {
+          target_id: { type: "string" },
+          type: { type: "string", enum: [...STYLE_REVIEW_FINDING_TYPES] },
           severity: { type: "string", enum: ["low", "medium", "high"] },
           evidence: { type: "string" },
         },
@@ -149,8 +186,10 @@ export async function runReviewLoop<S>(opts: {
   let revised = 0;
   let declined = 0;
   let unanswered = 0;
+  // status is decided by the non-advisory findings only; style findings are tracked separately (WS-5, G-1)
   const lastRoundFor = new Map<string, ReviewRound>();
-  for (const r of rounds) for (const f of r.findings) lastRoundFor.set(f.target_id, r);
+  const lastStyleRoundFor = new Map<string, ReviewRound>();
+  for (const r of rounds) for (const f of r.findings) (isAdvisoryOnly(f.type) ? lastStyleRoundFor : lastRoundFor).set(f.target_id, r);
   for (const r of rounds) {
     for (const f of r.findings) {
       const resp = r.responses.find((x) => x.finding_id === f.finding_id);
@@ -163,15 +202,25 @@ export async function runReviewLoop<S>(opts: {
   for (const [target, r] of lastRoundFor) {
     if (!(target in status)) continue;
     const open = r.findings.filter((f) => {
-      if (f.target_id !== target) return false;
+      if (f.target_id !== target || isAdvisoryOnly(f.type)) return false;
       const resp = r.responses.find((x) => x.finding_id === f.finding_id);
       return !resp || resp.action === "declined";
     });
     status[target] = open.length ? "disputed" : "revised";
     if (open.length) unresolved.push({ target_id: target, types: [...new Set(open.map((f) => f.type))], findings: open });
   }
+  const advisoryOnly: UnresolvedEntry[] = [];
+  for (const [target, r] of lastStyleRoundFor) {
+    if (!(target in status)) continue;
+    const open = r.findings.filter((f) => {
+      if (f.target_id !== target || !isAdvisoryOnly(f.type)) return false;
+      const resp = r.responses.find((x) => x.finding_id === f.finding_id);
+      return !resp || resp.action === "declined";
+    });
+    if (open.length) advisoryOnly.push({ target_id: target, types: [...new Set(open.map((f) => f.type))], findings: open });
+  }
   const findings = rounds.reduce((n, r) => n + r.findings.length, 0);
-  return { state, rounds, status, counts: { findings, revised, declined, unanswered, rounds: rounds.length }, unresolved };
+  return { state, rounds, status, counts: { findings, revised, declined, unanswered, rounds: rounds.length }, unresolved, advisoryOnly };
 }
 
 /** Ids whose unresolved findings include `copied_phrase` → delete them (C-2, §3.3-2). */

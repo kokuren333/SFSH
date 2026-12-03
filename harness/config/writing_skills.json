@@ -1,0 +1,4 @@
+{
+  "_comment": "WS-5: canonical location of the writing_skills runtime fragments (writing_skills/fragments), relative to the sfsh root. Override with the env var SFSH_WRITING_SKILLS_DIR = the writing_skills folder (the one that holds VERSION.json and fragments/). Never point at .claude/skills/ (that is a synced copy without fragments).",
+  "fragments_dir": "../writing_skills/fragments"
+}

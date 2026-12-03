@@ -10,6 +10,8 @@
  *  1. Haiku: chapter plan + intro (one call).
  *  2. Haiku: one call per chapter, in parallel (≤ CHAPTER_CONCURRENCY at a time).
  *  3. Luna reviews all synopsis blocks (findings only), Haiku revises — max REVIEW_MAX_ROUNDS rounds.
+ *     WS-5: plan / chapter / revise = ① SYNOPSIS_FACT_RULES → ② write.story.ja.md → ③ values → task; review =
+ *     ① SYNOPSIS_REVIEW_RULES → ② review.ja.md → ③ values (kind = story) → task. `style` findings are advisory only.
  *  4. Unresolved copied_phrase → block deleted (C-2); the 30-char guard against saved source text (one rewrite, then
  *     sentence drop); based_on kept only for fact-layer public ids, blocks without any basis dropped (C-7).
  *  5. Volume / paragraph / interpretive-word measurement → gen/synopsis_report.json (advisory only, nothing cut).
@@ -18,7 +20,7 @@
 import type { PlotNode, PublicWork } from "../../../site/src/public-types.ts";
 import type { StageContext, StageResult } from "../job/context.ts";
 import { readActiveClaims, readJson, writeJson } from "../nkg/io.ts";
-import { FINDINGS_SCHEMA, REVIEW_MAX_ROUNDS, advisoryFrom, completedResponses, copiedPhraseTargets, partitionedRound, runReviewLoop, type FindingResponse, type RawFinding } from "../nkg/review.ts";
+import { STYLE_FINDINGS_SCHEMA, REVIEW_MAX_ROUNDS, advisoryFrom, completedResponses, copiedPhraseTargets, partitionedRound, runReviewLoop, type FindingResponse, type RawFinding } from "../nkg/review.ts";
 import type { Epistemic, ReviewState } from "../nkg/types.ts";
 import type { Claim } from "../research/claimTypes.ts";
 import { GEN_FILES, maxSpoiler } from "./io.ts";
@@ -37,8 +39,12 @@ import {
   synopsisRevisePrompt,
   synopsisRewritePrompt,
   synopsisStylePrompt,
+  reviewFragment,
+  storyFragment,
   type SynopsisPlanChapter,
 } from "./synopsisPrompts.ts";
+import { writingStamp } from "./writingFragments.ts";
+import { waMaterialOfPublic, writingHints, type WaBlock, type WritingHint } from "../check/writing.ts";
 import { S3_TIMEOUT_MS } from "./tags.ts";
 import { stageWidth } from "../util/parallel.ts";
 import { pool } from "../util/pool.ts";
@@ -236,7 +242,11 @@ export interface SynopsisReport {
   warnings: string[];
 }
 
-export async function writeSynopsis(ctx: StageContext): Promise<StageResult> {
+/**
+ * WS-7: `writingHints` (default on) adds the WA-3 / WA-4 ride-along hints to a revise call that the review already
+ * caused, for the units targeted by its findings only. It never adds a call or a round.
+ */
+export async function writeSynopsis(ctx: StageContext, opts: { writingHints?: boolean } = {}): Promise<StageResult> {
   const pw = readJson<PublicWork | null>(ctx.workDir, GEN_FILES.projection, null);
   if (!pw) throw new Error(`S3 synopsis: ${GEN_FILES.projection} missing — run projectPublic first`);
   const title = pw.work.title;
@@ -246,9 +256,12 @@ export async function writeSynopsis(ctx: StageContext): Promise<StageResult> {
   const target = synopsisTarget(pw);
   const warnings: string[] = [];
   let calls = 0;
+  // WS-5: ② fragments (read once; a missing fragment throws here, before any model call)
+  const writeStamp = writingStamp(storyFragment());
+  const reviewStamp = writingStamp(reviewFragment());
 
   // 1) plan + intro
-  const planOut = await ctx.haiku.call({ task: "s3.synopsis.plan", prompt: synopsisPlanPrompt({ title, material, target, repairNotes: ctx.repair?.synopsis?.notes }), schema: SYNOPSIS_PLAN_SCHEMA, jobId: ctx.jobId, timeoutMs: S3_TIMEOUT_MS });
+  const planOut = await ctx.haiku.call({ task: "s3.synopsis.plan", prompt: synopsisPlanPrompt({ title, material, target, repairNotes: ctx.repair?.synopsis?.notes }), schema: SYNOPSIS_PLAN_SCHEMA, jobId: ctx.jobId, timeoutMs: S3_TIMEOUT_MS, writing: writeStamp });
   calls++;
   const plan = planFrom(planOut.output);
   if (!plan.chapters.length) throw new Error("S3 synopsis: the plan has no chapters");
@@ -266,6 +279,7 @@ export async function writeSynopsis(ctx: StageContext): Promise<StageResult> {
         schema: SYNOPSIS_CHAPTER_SCHEMA,
         jobId: ctx.jobId,
         timeoutMs: S3_TIMEOUT_MS,
+        writing: writeStamp,
       });
       return r.output;
     } catch (e) {
@@ -310,6 +324,8 @@ export async function writeSynopsis(ctx: StageContext): Promise<StageResult> {
 
   // 3) Luna review (findings only), Haiku revises — max 2 rounds
   const removedByAuthor: string[] = [];
+  const hintLog: { round: number; check: string; block: string; sentences: number }[] = [];
+  const hintMaterial = opts.writingHints === false ? [] : waMaterialOfPublic(pw, claims.map((c) => c.text));
   // AMENDMENT 14: inside one round the review and the revision run per run of consecutive chapters in parallel
   // (≤ parallel.json stages.synopsis partitions; the intro goes with the first chapters); the rounds stay sequential.
   const synWidth = stageWidth("synopsis");
@@ -326,22 +342,27 @@ export async function writeSynopsis(ctx: StageContext): Promise<StageResult> {
       review: async (units, _others, round, prior) => {
         const r = await ctx.luna.call({
           task: "s3.synopsis.review",
-          prompt: synopsisReviewPrompt({ title, units: units.map(viewOf), material, claims, prior, round, maxRounds: REVIEW_MAX_ROUNDS }),
-          schema: FINDINGS_SCHEMA,
+          prompt: synopsisReviewPrompt({ title, units: units.map(viewOf), material, claims, prior, round, maxRounds: REVIEW_MAX_ROUNDS, target }),
+          schema: STYLE_FINDINGS_SCHEMA,
           tools: "none",
           jobId: ctx.jobId,
           timeoutMs: S3_TIMEOUT_MS,
+          writing: reviewStamp,
         });
         calls++;
         return ((r.output as { findings?: RawFinding[] }).findings ?? []) as RawFinding[];
       },
       revise: async (units, findings, round) => {
+        // WS-7 ride-along: only on this already-happening revise call, only for the units its findings target
+        const hints = opts.writingHints === false ? [] : synopsisHints(units, hintMaterial, findings);
+        for (const h of hints) hintLog.push({ round, check: h.check, block: h.block, sentences: h.sentences.length });
         const r = await ctx.haiku.call({
           task: "s3.synopsis.revise",
-          prompt: synopsisRevisePrompt({ title, units: units.map(viewOf), findings, material, round, maxRounds: REVIEW_MAX_ROUNDS }),
+          prompt: synopsisRevisePrompt({ title, units: units.map(viewOf), findings, material, round, maxRounds: REVIEW_MAX_ROUNDS, hints }),
           schema: WRITE_REVISION_SCHEMA,
           jobId: ctx.jobId,
           timeoutMs: S3_TIMEOUT_MS,
+          writing: writeStamp,
         });
         calls++;
         return { output: r.output, responses: (r.output as { responses?: FindingResponse[] }).responses ?? [] };
@@ -351,7 +372,8 @@ export async function writeSynopsis(ctx: StageContext): Promise<StageResult> {
   });
   const unresolved = unresolvedOf(outcome);
   const deleted = copiedPhraseTargets(unresolved).filter((id) => outcome.state.some((u) => u.id === id));
-  const advisory = advisoryFrom(unresolved, deleted);
+  // WS-5 (G-1): unresolved style findings → advisory only (never disputed / deleted)
+  const advisory = [...advisoryFrom(unresolved, deleted), ...advisoryFrom(outcome.advisoryOnly, deleted)];
   let units = outcome.state.filter((u) => !deleted.includes(u.id));
 
   // 4) 30-char guard (synopsis rewrite prompt), then based_on → fact-layer public ids only (C-7)
@@ -455,6 +477,7 @@ export async function writeSynopsis(ctx: StageContext): Promise<StageResult> {
       unresolved,
       deleted: deleted.map((id) => ({ id, reason: "copied_phrase" })),
       advisory,
+      ...(opts.writingHints === false ? {} : { writing_hints: hintLog }),
     }),
   );
   outputs.push(writeJson(ctx.workDir, GEN_FILES.synopsisReport, report));
@@ -483,4 +506,14 @@ export async function writeSynopsis(ctx: StageContext): Promise<StageResult> {
     },
     warnings,
   };
+}
+
+/** WS-7: WA-3 / WA-4 own hints for the units targeted by the findings (material = the fact layer and canon claims). */
+function synopsisHints(units: Unit[], material: readonly string[], findings: { target_id: string }[]): WritingHint[] {
+  try {
+    const wa: WaBlock[] = units.map((u, i) => ({ group: "synopsis", chapter: u.id.match(/^(syn_c\d+)_/)?.[1] ?? "intro", block: u.id, path: `units[${i}]`, heading: u.heading, paragraphs: u.paragraphs }));
+    return writingHints(wa, material, findings.map((f) => String(f.target_id)));
+  } catch {
+    return [];
+  }
 }

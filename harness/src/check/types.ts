@@ -3,6 +3,7 @@
  * The report (works/<id>/check/report.json) is internal. It never contains matched source / generated text —
  * only sha256 prefixes (16 hex) and character counts.
  */
+import type { WritingRecord } from "./writing.ts";
 
 /** §5.1 A-1 [暫定]: continuous verbatim run (normalized chars, proper nouns excluded). */
 export const A1_RUN = 30;
@@ -116,4 +117,6 @@ export interface CheckReport {
     similarity: { ngram: number; jaccard_gt: number; min_chars: number };
   };
   notice: { line: string; points: string[] };
+  /** WS-7 WA-1..WA-4 (check/writing.ts): record only — never in advisory_counts, the notice, the metrics or any gate. */
+  writing_checks?: WritingRecord;
 }

@@ -18,6 +18,14 @@ export interface ModelRequest {
   tools?: ToolMode;
   /** Job id for observability (7.3). Logged. */
   jobId?: string;
+  /** WS-5: writing_skills version and the fragments (`name@sha12`) composed into the prompt. Logged (no body). */
+  writing?: WritingStamp;
+}
+
+/** WS-5: which writing_skills fragments a prompt carries (version + `name@sha256 first 12`). */
+export interface WritingStamp {
+  version: string | null;
+  fragments: string[];
 }
 
 export type ToolMode = "none" | "web_search";

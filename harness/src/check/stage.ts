@@ -18,7 +18,7 @@ import type { StageContext, StageResult } from "../job/context.ts";
 import { checkPublicWork } from "../gen/check.ts";
 import { GEN_FILES, loadGenreVocab, loadTagVocab } from "../gen/io.ts";
 import { S3_TIMEOUT_MS } from "../gen/tags.ts";
-import { readJson, writeJson } from "../nkg/io.ts";
+import { readActiveClaims, readJson, writeJson } from "../nkg/io.ts";
 import type { Nkg } from "../nkg/types.ts";
 import { readWork, writeWork } from "../works/store.ts";
 import type { Work } from "../works/types.ts";
@@ -28,6 +28,7 @@ import { computeAdvisory, countAdvisory } from "./advisory.ts";
 import { applyEdits, type LeafEdit } from "./fix.ts";
 import { authorIndex, authorOf, charCount, elementIdOf, fmtPath, inA1Scope, inA2Scope, lastKey, removeSpans, setAt, sha16, stringLeaves, type AuthorIndex, type Seg, type Span } from "./leaves.ts";
 import { buildNotice } from "./notice.ts";
+import { writingRecordOfPublic } from "./writing.ts";
 import { A1_RUN, CHECK_FILES, LONG_QUOTE_CHARS, SIMILARITY, type A1Detected, type A2Detected, type Author, type AuthorBasis, type CascadeEntry, type CheckReport, type RemovedEntry, type RewriteStat } from "./types.ts";
 
 export const S4_TIMEOUT_MS = S3_TIMEOUT_MS;
@@ -131,6 +132,14 @@ export function recheckPublic(workDir: string): { a1_residual: number; a2_residu
   return { a1_residual: countA1(pw, inp.index, inp.authors), a2_residual: countA2(pw) };
 }
 
+function claimTextsOrEmpty(workDir: string): string[] {
+  try {
+    return readActiveClaims(workDir).map((c) => c.text).filter((t): t is string => typeof t === "string");
+  } catch {
+    return [];
+  }
+}
+
 function vocabLabels(): Map<string, string> {
   const m = new Map<string, string>();
   try {
@@ -142,7 +151,10 @@ function vocabLabels(): Map<string, string> {
 }
 
 // ------------------------------------------------------------------ stage
-export async function autoCheck(ctx: StageContext): Promise<StageResult> {
+/**
+ * `writingChecks: false` leaves out the WS-7 record (tests compare both: the record never changes anything else).
+ */
+export async function autoCheck(ctx: StageContext, opts: { writingChecks?: boolean } = {}): Promise<StageResult> {
   const pubAbs = path.join(ctx.workDir, GEN_FILES.public);
   if (!existsSync(pubAbs)) throw new Error(`S4 autocheck: ${GEN_FILES.public} missing — run compose first`);
   const beforeText = readFileSync(pubAbs, "utf8");
@@ -281,6 +293,8 @@ export async function autoCheck(ctx: StageContext): Promise<StageResult> {
     params: { a1_run: A1_RUN, long_quote_chars: LONG_QUOTE_CHARS, similarity: { ...SIMILARITY } },
     notice: buildNotice(reportBase),
   };
+  // WS-7 WA-1..WA-4: a record section only (not advisory / advisory_counts / notice / metrics; never throws — G-1)
+  if (opts.writingChecks !== false) report.writing_checks = writingRecordOfPublic(pw, claimTextsOrEmpty(ctx.workDir));
   outputs.push(writeJson(ctx.workDir, CHECK_FILES.report, report));
 
   const sentencesRemoved = removed.filter((r) => r.action === "sentence_removed").length;

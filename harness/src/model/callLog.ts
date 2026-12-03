@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { sha256Hex, stableStringify } from "../util/hash.ts";
-import type { PortName, TokenUsage, ToolEvents, ToolMode } from "./types.ts";
+import type { PortName, TokenUsage, ToolEvents, ToolMode, WritingStamp } from "./types.ts";
 
 /**
  * One line of logs/calls/<YYYYMMDD>.jsonl (REQUIREMENTS §1.2-4).
@@ -35,6 +35,8 @@ export interface CallLogLine {
   costUsd: number | null;
   ok: boolean;
   error: string | null;
+  /** WS-5: writing_skills version + fragments (`name@sha12`) in the prompt; null when the prompt carries none. */
+  writing: WritingStamp | null;
 }
 
 export const CALL_LOG_KEYS: readonly (keyof CallLogLine)[] = [
@@ -58,6 +60,7 @@ export const CALL_LOG_KEYS: readonly (keyof CallLogLine)[] = [
   "costUsd",
   "ok",
   "error",
+  "writing",
 ];
 
 const ERROR_MAX = 200;
@@ -79,6 +82,7 @@ export interface CallLogInput {
   costUsd?: number | null;
   raw?: string;
   error?: unknown;
+  writing?: WritingStamp;
 }
 
 export function buildCallLogLine(i: CallLogInput): CallLogLine {
@@ -104,6 +108,7 @@ export function buildCallLogLine(i: CallLogInput): CallLogLine {
     costUsd: i.costUsd ?? null,
     ok: errMsg === null,
     error: errMsg,
+    writing: i.writing ? { version: i.writing.version, fragments: [...i.writing.fragments] } : null,
   };
 }
 
